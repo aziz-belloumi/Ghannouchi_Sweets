@@ -7,22 +7,17 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Sweets.Infrastructure.Identity;
 
-public class JwtService : IJwtService
+public class JwtService(IOptions<JwtSettings> options) : IJwtService
 {
-    private readonly JwtSettings _settings;
-
-    public JwtService(IOptions<JwtSettings> options)
-    {
-        _settings = options.Value;
-    }
+    private readonly JwtSettings _settings = options.Value;
 
     public string GenerateAccessToken(ApplicationUser user, IList<string> roles)
     {
-        var claims = new List<Claim>
+        var claims = new List<Claim> // a fact about the user, embedded inside the token 
         {
             new(JwtRegisteredClaimNames.Sub, user.Id),
             new(JwtRegisteredClaimNames.Email, user.Email ?? string.Empty),
-            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()), // unique identifier for the token
             new("fullName", user.FullName)
         };
 
