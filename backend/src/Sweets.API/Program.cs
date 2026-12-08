@@ -80,6 +80,15 @@ builder.Services.AddScoped<IJwtService, JwtService>();
 
 var app = builder.Build();
 
+// Run the seeder on startup
+using (var scope = app.Services.CreateScope())
+{
+    var services = scope.ServiceProvider;
+    var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
+    var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
+    await Sweets.Infrastructure.Persistence.DbSeeder.SeedAsync(userManager, roleManager);
+}
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
