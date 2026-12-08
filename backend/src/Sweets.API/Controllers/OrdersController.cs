@@ -16,28 +16,35 @@ public class OrdersController(AppDbContext dbContext) : ControllerBase
     [HttpPost("custom-box")]
     public async Task<IActionResult> CreateCustomBox([FromBody] CreateCustomBoxRequest request)
     {
-        // 1. Build the BoxComposition for the validator
+        // 1. Validate the box composition
         var compositionItems = request.Items
             .Select(i => new BoxCompositionItem(i.SweetId, i.Quantity))
             .ToList();
-
         var composition = new BoxComposition(request.BoxCapacity, compositionItems);
 
-        // 2. Validate using your Domain logic!
         var validationResult = BoxCompositionValidator.Validate(composition);
         if (!validationResult.IsSuccess)
             return BadRequest(new { Error = validationResult.ErrorCode });
 
-        // 3. Get current user ID from JWT
+        // 2. Check if all Sweet IDs exist in the database
+        var sweetIds = request.Items.Select(i => i.SweetId).ToList();
+        // We use ToList() instead of ToListAsync() to bypass the .NET 10 compiler bug
+        var existingSweetIds = dbContext.Sweets
+            .Where(s => sweetIds.Contains(s.Id))
+            .Select(s => s.Id)
+            .ToList();
+
+        if (existingSweetIds.Count != sweetIds.Distinct().Count())
+            return BadRequest(new { Error = "One or more Sweet IDs do not exist." });
+
+        // 3. Get current user ID
         var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!Guid.TryParse(userIdStr, out var userId))
             return Unauthorized();
 
-        // 4. Calculate Price (Example: 2.5 per piece)
-        // In a real app, you would fetch the actual Sweet prices from the DB here.
         var totalPrice = request.BoxCapacity * 2.5m;
 
-        // 5. Create Order entities
+        // 4. Create Order
         var orderItems = request.Items
             .Select(i => new OrderItem(i.SweetId, i.Quantity))
             .ToList();
