@@ -2,7 +2,8 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 
-export const authGuard: CanActivateFn = () => {
+/** Sends guests to sign in, then back to the page they asked for. */
+export const authGuard: CanActivateFn = (_route, state) => {
   const authService = inject(AuthService);
   const router = inject(Router);
 
@@ -10,7 +11,7 @@ export const authGuard: CanActivateFn = () => {
     return true;
   }
 
-  return router.createUrlTree(['/auth']);
+  return router.createUrlTree(['/auth'], { queryParams: { returnUrl: state.url } });
 };
 
 export const guestGuard: CanActivateFn = () => {
@@ -23,3 +24,8 @@ export const guestGuard: CanActivateFn = () => {
 
   return router.createUrlTree(['/builder']);
 };
+
+/** Only same-site paths are followed after sign-in; anything else goes to the builder. */
+export function safeReturnUrl(value: string | null | undefined): string {
+  return value && value.startsWith('/') && !value.startsWith('//') ? value : '/builder';
+}

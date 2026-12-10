@@ -1,0 +1,200 @@
+<app-site-header />
+
+<main class="gs-page">
+  @if (drafts.draft(); as draft) {
+    <header class="gs-page-head">
+      <span class="gs-eyebrow">{{ i18n.t('checkout.eyebrow') }}</span>
+      <h1>{{ i18n.t('checkout.title') }}</h1>
+      <p>{{ i18n.t('checkout.subtitle') }}</p>
+    </header>
+
+    <div class="checkout">
+      <form class="checkout__form" [formGroup]="form" (ngSubmit)="placeOrder()" novalidate>
+        <!-- How -->
+        <section class="gs-card block">
+          <h2 class="block__title"><span>01</span>{{ i18n.t('checkout.howTitle') }}</h2>
+          <div class="choice-grid" role="radiogroup" [attr.aria-label]="i18n.t('checkout.howTitle')">
+            <button
+              type="button"
+              role="radio"
+              class="choice"
+              [class.choice--active]="!isDelivery()"
+              [attr.aria-checked]="!isDelivery()"
+              [attr.aria-label]="i18n.t('checkout.pickup')"
+              (click)="setMethod('Pickup')"
+            >
+              <mat-icon aria-hidden="true">storefront</mat-icon>
+              <strong>{{ i18n.t('checkout.pickup') }}</strong>
+              <small>{{ i18n.t('checkout.pickupHint') }}</small>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              class="choice"
+              [class.choice--active]="isDelivery()"
+              [attr.aria-checked]="isDelivery()"
+              [attr.aria-label]="i18n.t('checkout.delivery')"
+              (click)="setMethod('Delivery')"
+            >
+              <mat-icon aria-hidden="true">local_shipping</mat-icon>
+              <strong>{{ i18n.t('checkout.delivery') }}</strong>
+              <small>{{ i18n.t('checkout.deliveryHint') }}</small>
+            </button>
+          </div>
+        </section>
+
+        <!-- When -->
+        <section class="gs-card block">
+          <h2 class="block__title"><span>02</span>{{ i18n.t('checkout.whenTitle') }}</h2>
+          <mat-form-field appearance="outline" class="luxury-field">
+            <mat-label>{{ i18n.t('checkout.dateLabel') }}</mat-label>
+            <mat-icon matPrefix>event</mat-icon>
+            <input matInput type="date" formControlName="requestedDate" [min]="range.min" [max]="range.max" />
+            <mat-hint>{{ i18n.t('checkout.dateHint') }}</mat-hint>
+            @if (form.controls.requestedDate.hasError('required')) {
+              <mat-error>{{ i18n.t('checkout.required') }}</mat-error>
+            } @else if (form.controls.requestedDate.hasError('dateRange')) {
+              <mat-error>{{ i18n.t('checkout.dateInvalid') }}</mat-error>
+            }
+          </mat-form-field>
+
+          <span class="field-label">{{ i18n.t('checkout.slotLabel') }}</span>
+          <div class="slots" role="radiogroup" [attr.aria-label]="i18n.t('checkout.slotLabel')">
+            @for (slot of slots; track slot) {
+              <button
+                type="button"
+                role="radio"
+                class="slot"
+                [class.slot--active]="form.controls.slot.value === slot"
+                [attr.aria-checked]="form.controls.slot.value === slot"
+                (click)="setSlot(slot)"
+              >
+                {{ i18n.t('slots.' + slot) }}
+              </button>
+            }
+          </div>
+        </section>
+
+        <!-- Contact -->
+        <section class="gs-card block">
+          <h2 class="block__title"><span>03</span>{{ i18n.t('checkout.contactTitle') }}</h2>
+          <mat-form-field appearance="outline" class="luxury-field">
+            <mat-label>{{ i18n.t('checkout.phoneLabel') }}</mat-label>
+            <mat-icon matPrefix>call</mat-icon>
+            <input matInput type="tel" formControlName="phone" autocomplete="tel" [placeholder]="i18n.t('checkout.phonePlaceholder')" />
+            <mat-hint>{{ i18n.t('checkout.phoneHint') }}</mat-hint>
+            @if (form.controls.phone.hasError('required')) {
+              <mat-error>{{ i18n.t('checkout.required') }}</mat-error>
+            } @else if (form.controls.phone.hasError('phone')) {
+              <mat-error>{{ i18n.t('checkout.phoneInvalid') }}</mat-error>
+            }
+          </mat-form-field>
+
+          @if (isDelivery()) {
+            <div class="address">
+              <mat-form-field appearance="outline" class="luxury-field">
+                <mat-label>{{ i18n.t('checkout.addressLabel') }}</mat-label>
+                <mat-icon matPrefix>home</mat-icon>
+                <input matInput formControlName="address" autocomplete="street-address" [placeholder]="i18n.t('checkout.addressPlaceholder')" />
+                @if (form.controls.address.hasError('required')) {
+                  <mat-error>{{ i18n.t('checkout.required') }}</mat-error>
+                } @else if (form.controls.address.hasError('maxlength')) {
+                  <mat-error>{{ i18n.t('checkout.tooLong') }}</mat-error>
+                }
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="luxury-field">
+                <mat-label>{{ i18n.t('checkout.cityLabel') }}</mat-label>
+                <input matInput formControlName="city" autocomplete="address-level2" [placeholder]="i18n.t('checkout.cityPlaceholder')" />
+                @if (form.controls.city.hasError('required')) {
+                  <mat-error>{{ i18n.t('checkout.required') }}</mat-error>
+                } @else if (form.controls.city.hasError('maxlength')) {
+                  <mat-error>{{ i18n.t('checkout.tooLong') }}</mat-error>
+                }
+              </mat-form-field>
+            </div>
+          }
+        </section>
+
+        <!-- Gift -->
+        <section class="gs-card block">
+          <h2 class="block__title"><span>04</span>{{ i18n.t('checkout.giftTitle') }}</h2>
+          <mat-form-field appearance="outline" class="luxury-field">
+            <mat-label>{{ i18n.t('checkout.giftLabel') }}</mat-label>
+            <textarea matInput rows="3" formControlName="giftMessage" [maxlength]="giftMax" [placeholder]="i18n.t('checkout.giftPlaceholder')"></textarea>
+            <mat-hint align="end">{{ i18n.t('checkout.chars', { count: giftLength(), max: giftMax }) }}</mat-hint>
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="luxury-field">
+            <mat-label>{{ i18n.t('checkout.notesLabel') }}</mat-label>
+            <textarea matInput rows="2" formControlName="notes" [maxlength]="notesMax" [placeholder]="i18n.t('checkout.notesPlaceholder')"></textarea>
+          </mat-form-field>
+        </section>
+      </form>
+
+      <!-- Summary -->
+      <aside class="summary">
+        <div class="summary__card">
+          <div class="summary__head">
+            <h2>{{ i18n.t('checkout.summaryTitle') }}</h2>
+            <a routerLink="/builder" class="summary__edit">
+              <mat-icon>edit</mat-icon>{{ i18n.t('checkout.edit') }}
+            </a>
+          </div>
+
+          <p class="summary__box">
+            <strong>{{ draft.box.nameFr }}</strong>
+            <span>{{ i18n.t('checkout.piecesCount', { count: pieceCount() }) }}</span>
+          </p>
+
+          <ul class="summary__items">
+            @for (item of draft.items; track item.sweet.id) {
+              <li>
+                <app-sweet-visual [name]="item.sweet.nameFr" [imageUrl]="item.sweet.imageUrl" size="mini" />
+                <span class="summary__name">
+                  {{ item.sweet.nameFr }}
+                  <small lang="ar">{{ item.sweet.nameAr }}</small>
+                </span>
+                <span class="summary__qty gs-num">× {{ item.quantity }}</span>
+              </li>
+            }
+          </ul>
+
+          <dl class="summary__meta">
+            <div>
+              <dt>{{ i18n.t('checkout.finishLabel') }}</dt>
+              <dd>{{ i18n.t('finishes.' + draft.finish) }}</dd>
+            </div>
+          </dl>
+
+          <div class="summary__total">
+            <span>{{ i18n.t('checkout.total') }}</span>
+            <strong class="gs-num">{{ drafts.total() | number: '1.2-3' }} <small>TND</small></strong>
+          </div>
+          <p class="summary__note"><mat-icon>payments</mat-icon>{{ i18n.t('checkout.paymentNote') }}</p>
+
+          @if (errorMessage(); as message) {
+            <p class="summary__error" role="alert"><mat-icon>error_outline</mat-icon>{{ message }}</p>
+          }
+
+          <button type="button" class="gs-btn gs-btn--block" [disabled]="isPlacing()" (click)="placeOrder()">
+            @if (isPlacing()) {
+              <mat-spinner diameter="18"></mat-spinner>
+              <span>{{ i18n.t('checkout.placing') }}</span>
+            } @else {
+              <span>{{ i18n.t('checkout.place') }}</span>
+              <mat-icon>arrow_forward</mat-icon>
+            }
+          </button>
+        </div>
+      </aside>
+    </div>
+  } @else {
+    <section class="gs-empty">
+      <mat-icon>redeem</mat-icon>
+      <h1>{{ i18n.t('checkout.emptyTitle') }}</h1>
+      <p>{{ i18n.t('checkout.emptyText') }}</p>
+      <a routerLink="/builder" class="gs-btn">{{ i18n.t('checkout.backToBuilder') }}</a>
+    </section>
+  }
+</main>
+
+<app-site-footer />

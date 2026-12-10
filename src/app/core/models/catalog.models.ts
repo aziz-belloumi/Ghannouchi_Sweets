@@ -22,7 +22,11 @@ export interface BoxDto {
   nameFr: string;
   capacity: number;
   fixedPrice: number | null;
+  /** 'Fixed': the coffret costs fixedPrice. 'PerPiece': the sum of its pieces. */
+  priceMode: BoxPriceMode;
 }
+
+export type BoxPriceMode = 'Fixed' | 'PerPiece';
 
 export interface CustomBoxItemRequest {
   sweetId: string;
@@ -33,14 +37,27 @@ export interface CreateCustomBoxRequest {
   boxId: string;
   boxCapacity: number;
   items: CustomBoxItemRequest[];
+  checkout: CheckoutRequest;
 }
 
-export interface CreateFixedBoxRequest {
-  boxId: string;
-  quantity: number;
+export type FulfillmentMethod = 'Pickup' | 'Delivery';
+export type DeliverySlot = 'Morning' | 'Afternoon' | 'Evening';
+export type BoxFinish = 'Ivory' | 'Ebony' | 'Pistachio';
+
+export interface CheckoutRequest {
+  method: FulfillmentMethod;
+  /** yyyy-mm-dd */
+  requestedDate: string;
+  slot: DeliverySlot;
+  phone: string;
+  address: string | null;
+  city: string | null;
+  finish: BoxFinish;
+  giftMessage: string | null;
+  notes: string | null;
 }
 
-export interface OrderResponse {
-  message: string;
+export interface PlacedOrder {
   orderId: string;
+  reference: string;
 }

@@ -387,32 +387,16 @@
             <span>{{ guidanceMessage() }}</span>
           </div>
 
-          @if (confirmedOrder(); as order) {
-            <div class="order-success" @bannerFade>
-              <div class="order-success__icon"><mat-icon>check</mat-icon></div>
-              <h4>{{ order.message }}</h4>
-              <p>{{ i18n.t('builder.orderRef') }} <code>{{ order.orderId }}</code></p>
-              <button type="button" class="gs-btn gs-btn--ghost gs-btn--block" (click)="startNewBox()">
-                {{ i18n.t('builder.composeAnother') }}
-              </button>
-            </div>
-          } @else {
-            <button type="button" class="gs-btn gs-btn--block checkout-btn" [disabled]="!canCheckout()" (click)="checkout()">
-              @if (isCheckingOut()) {
-                <mat-spinner diameter="18"></mat-spinner>
-                <span>{{ i18n.t('builder.placingOrder') }}</span>
-              } @else {
-                <mat-icon>shopping_bag</mat-icon>
-                <span>
-                  {{
-                    validation().isSuccess
-                      ? i18n.t('builder.checkoutReady', { total: totalPieces() })
-                      : i18n.t('builder.checkoutPending', { capacity: capacity() })
-                  }}
-                </span>
-              }
-            </button>
-          }
+          <button type="button" class="gs-btn gs-btn--block checkout-btn" [disabled]="!canCheckout()" (click)="checkout()">
+            <mat-icon>shopping_bag</mat-icon>
+            <span>
+              {{
+                validation().isSuccess
+                  ? i18n.t('builder.checkoutReady', { total: totalPieces() })
+                  : i18n.t('builder.checkoutPending', { capacity: capacity() })
+              }}
+            </span>
+          </button>
         </div>
       </aside>
     </main>

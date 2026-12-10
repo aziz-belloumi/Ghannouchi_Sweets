@@ -2,13 +2,14 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { safeReturnUrl } from '../../core/guards/auth.guard';
 import { AuthService } from '../../core/services/auth.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { SiteFooterComponent } from '../../shared/components/site-footer.component';
@@ -43,6 +44,7 @@ export class AuthComponent {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   readonly i18n = inject(I18nService);
 
   /** Signature compositions shown as miniature box diagrams. */
@@ -90,7 +92,7 @@ export class AuthComponent {
     this.authService.login(this.loginForm.getRawValue()).subscribe({
       next: () => {
         this.isSubmitting.set(false);
-        void this.router.navigate(['/builder']);
+        this.continue();
       },
       error: (err) => {
         this.isSubmitting.set(false);
@@ -111,7 +113,7 @@ export class AuthComponent {
     this.authService.register(this.registerForm.getRawValue()).subscribe({
       next: () => {
         this.isSubmitting.set(false);
-        void this.router.navigate(['/builder']);
+        this.continue();
       },
       error: (err) => {
         this.isSubmitting.set(false);
@@ -141,5 +143,10 @@ export class AuthComponent {
       }
     }
     return this.i18n.t('auth.authFailed');
+  }
+
+  /** Back to where the customer was going (checkout, their orders), or the builder. */
+  private continue(): void {
+    void this.router.navigateByUrl(safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl')));
   }
 }

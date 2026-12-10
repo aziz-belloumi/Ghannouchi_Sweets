@@ -1,0 +1,165 @@
+<app-site-header />
+
+<main class="gs-page">
+  <a routerLink="/orders" class="back"><mat-icon>arrow_back</mat-icon>{{ i18n.t('orders.back') }}</a>
+
+  @if (loading()) {
+    <div class="state"><mat-spinner diameter="32" /></div>
+  } @else if (notFound()) {
+    <section class="gs-empty">
+      <mat-icon>search_off</mat-icon>
+      <p>{{ i18n.t('orders.notFound') }}</p>
+    </section>
+  } @else if (failed()) {
+    <section class="gs-empty">
+      <mat-icon>cloud_off</mat-icon>
+      <p>{{ i18n.t('orders.loadError') }}</p>
+      <button type="button" class="gs-btn gs-btn--ghost" (click)="load()">{{ i18n.t('orders.retry') }}</button>
+    </section>
+  } @else if (order(); as order) {
+    @if (justPlaced()) {
+      <section class="placed" role="status">
+        <span class="placed__icon"><mat-icon>check</mat-icon></span>
+        <div>
+          <h2>{{ i18n.t('orders.placedTitle') }}</h2>
+          <p>{{ i18n.t('orders.placedText', { ref: order.reference }) }}</p>
+        </div>
+      </section>
+    }
+
+    <header class="head">
+      <div>
+        <span class="head__ref gs-num">{{ order.reference }}</span>
+        <h1>{{ order.boxNameFr }}</h1>
+        <p class="head__meta">{{ i18n.t('orders.placedOn', { date: dateTime(order.createdAt) }) }}</p>
+      </div>
+      <span [class]="statusClass(order.status)">{{ i18n.t('status.' + order.status) }}</span>
+    </header>
+
+    <!-- Where the order is -->
+    <section class="gs-card progress">
+      @if (order.status === 'Cancelled') {
+        <p class="progress__cancelled"><mat-icon>block</mat-icon>{{ i18n.t('statusHint.Cancelled') }}</p>
+      } @else {
+        <ol class="journey">
+          @for (status of journey; track status; let i = $index) {
+            <li
+              class="journey__step"
+              [class.journey__step--done]="i < step()"
+              [class.journey__step--current]="i === step()"
+              [attr.aria-current]="i === step() ? 'step' : null"
+            >
+              <span class="journey__dot">
+                @if (i < step()) {
+                  <mat-icon>check</mat-icon>
+                }
+              </span>
+              <span class="journey__label">{{ i18n.t('status.' + status) }}</span>
+            </li>
+          }
+        </ol>
+        <p class="progress__hint">{{ i18n.t('statusHint.' + order.status) }}</p>
+      }
+    </section>
+
+    <div class="grid">
+      <!-- Contents -->
+      <section class="gs-card">
+        <h2 class="card-title">{{ i18n.t('orders.contents') }}</h2>
+        <ul class="items">
+          @for (item of order.items; track item.sweetId) {
+            <li>
+              <span class="items__name">
+                {{ item.nameFr }}
+                <small lang="ar">{{ item.nameAr }}</small>
+              </span>
+              <span class="items__qty gs-num">× {{ item.quantity }}</span>
+              <span class="items__unit gs-num">{{ i18n.t('orders.perPiece', { price: (item.unitPrice | number: '1.2-3') ?? '' }) }}</span>
+            </li>
+          }
+        </ul>
+        @if (order.finish) {
+          <p class="line"><span>{{ i18n.t('checkout.finishLabel') }}</span>{{ i18n.t('finishes.' + order.finish) }}</p>
+        }
+        <p class="total">
+          <span>{{ i18n.t('checkout.total') }}</span>
+          <strong class="gs-num">{{ order.totalPrice | number: '1.2-3' }} <small>TND</small></strong>
+        </p>
+      </section>
+
+      <!-- Handover -->
+      <section class="gs-card">
+        <h2 class="card-title">{{ i18n.t('orders.handover') }}</h2>
+        @if (order.method && order.requestedDate) {
+          <dl class="facts">
+            <div>
+              <dt><mat-icon>{{ order.method === 'Delivery' ? 'local_shipping' : 'storefront' }}</mat-icon></dt>
+              <dd>
+                <strong>{{ i18n.t(order.method === 'Delivery' ? 'checkout.delivery' : 'checkout.pickup') }}</strong>
+                <span>{{ longDate(order.requestedDate) }}</span>
+                @if (order.slot) {
+                  <span>{{ i18n.t('slots.' + order.slot) }}</span>
+                }
+              </dd>
+            </div>
+            @if (order.method === 'Delivery' && order.address) {
+              <div>
+                <dt><mat-icon>home</mat-icon></dt>
+                <dd>
+                  <strong>{{ i18n.t('orders.address') }}</strong>
+                  <span>{{ order.address }}, {{ order.city }}</span>
+                </dd>
+              </div>
+            }
+            @if (order.phone) {
+              <div>
+                <dt><mat-icon>call</mat-icon></dt>
+                <dd>
+                  <strong>{{ i18n.t('orders.phone') }}</strong>
+                  <span class="gs-num">{{ order.phone }}</span>
+                </dd>
+              </div>
+            }
+            @if (order.giftMessage) {
+              <div>
+                <dt><mat-icon>card_giftcard</mat-icon></dt>
+                <dd>
+                  <strong>{{ i18n.t('orders.gift') }}</strong>
+                  <span class="quote">“{{ order.giftMessage }}”</span>
+                </dd>
+              </div>
+            }
+            @if (order.notes) {
+              <div>
+                <dt><mat-icon>sticky_note_2</mat-icon></dt>
+                <dd>
+                  <strong>{{ i18n.t('orders.notes') }}</strong>
+                  <span>{{ order.notes }}</span>
+                </dd>
+              </div>
+            }
+          </dl>
+        } @else {
+          <p class="muted">{{ i18n.t('orders.noCheckout') }}</p>
+        }
+      </section>
+    </div>
+
+    @if (order.canCancel) {
+      <div class="actions">
+        <button type="button" class="gs-btn gs-btn--ghost cancel-btn" [disabled]="cancelling()" (click)="cancel()">
+          @if (cancelling()) {
+            <mat-spinner diameter="16" />
+            {{ i18n.t('orders.cancelling') }}
+          } @else {
+            {{ i18n.t('orders.cancel') }}
+          }
+        </button>
+      </div>
+    } @else if (order.status !== 'Cancelled' && order.status !== 'Delivered') {
+      <p class="muted actions">{{ i18n.t('orders.cancelLater') }}</p>
+    }
+  }
+</main>
+
+<app-site-footer />

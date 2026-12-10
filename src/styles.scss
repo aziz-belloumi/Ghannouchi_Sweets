@@ -256,6 +256,114 @@ p {
   }
 }
 
+/* ---------- Page layout (checkout, orders) ---------- */
+
+.gs-page {
+  width: min(1180px, 100%);
+  margin: 0 auto;
+  padding: clamp(1.75rem, 4vw, 3rem) clamp(1rem, 4vw, 3rem) 4rem;
+}
+
+.gs-page-head {
+  display: grid;
+  gap: 0.6rem;
+  margin-bottom: 2rem;
+
+  h1 {
+    margin: 0;
+    font-family: var(--gs-font-display);
+    font-size: clamp(2rem, 4vw, 2.9rem);
+    font-weight: 600;
+    line-height: 1.1;
+  }
+
+  p {
+    max-width: 60ch;
+    color: var(--gs-ink-soft);
+  }
+}
+
+.gs-card {
+  padding: clamp(1.1rem, 3vw, 1.6rem);
+  border-radius: var(--gs-radius-lg);
+  background: var(--gs-paper);
+  border: 1px solid var(--gs-line);
+  box-shadow: var(--gs-shadow-sm);
+}
+
+.gs-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.9rem;
+  max-width: 460px;
+  margin: 3rem auto;
+  text-align: center;
+
+  > .mat-icon {
+    font-size: 40px;
+    width: 40px;
+    height: 40px;
+    color: var(--gs-gold);
+  }
+
+  h1,
+  h2 {
+    margin: 0;
+    font-family: var(--gs-font-display);
+    font-size: 1.9rem;
+    font-weight: 600;
+  }
+
+  p {
+    color: var(--gs-ink-soft);
+  }
+
+  .gs-btn {
+    text-decoration: none;
+  }
+}
+
+/* Order status pill: an icon-free label whose colour follows the state, with the text always present. */
+.gs-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: var(--gs-cream);
+  color: var(--gs-ink-soft);
+
+  &::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  &--confirmed,
+  &--preparing {
+    background: #f3ead9;
+    color: var(--gs-gold-deep);
+  }
+
+  &--ready,
+  &--delivered {
+    background: var(--gs-sage-soft);
+    color: var(--gs-sage);
+  }
+
+  &--cancelled {
+    background: var(--gs-rose-soft);
+    color: var(--gs-rose);
+  }
+}
+
 /* Material form field polish */
 .luxury-field {
   width: 100%;

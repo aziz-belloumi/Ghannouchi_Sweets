@@ -5,6 +5,7 @@ import {
 } from '@angular/cdk/drag-drop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import {
   animate,
@@ -21,11 +22,12 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { forkJoin } from 'rxjs';
 import {
   BoxDto,
+  BoxFinish,
   CategoryDto,
-  OrderResponse,
   SweetDto
 } from '../../core/models/catalog.models';
 import { CatalogService } from '../../core/services/catalog.service';
+import { CoffretDraftService, priceOf } from '../../core/services/coffret-draft.service';
 import { I18nService } from '../../core/services/i18n.service';
 import {
   BoxCompositionValidator,
@@ -61,7 +63,14 @@ const FALLBACK_BOX: BoxDto = {
   nameAr: 'علبة ملكية 30 قطعة',
   nameFr: 'Coffret Royal (30 pcs)',
   capacity: 30,
-  fixedPrice: null
+  fixedPrice: null,
+  priceMode: 'PerPiece'
+};
+
+const FINISH_OF_THEME: Record<CoffretThemeId, BoxFinish> = {
+  ivory: 'Ivory',
+  ebony: 'Ebony',
+  pistachio: 'Pistachio'
 };
 
 @Component({
@@ -134,6 +143,8 @@ const FALLBACK_BOX: BoxDto = {
 })
 export class BoxBuilderComponent implements OnInit {
   private readonly catalogService = inject(CatalogService);
+  private readonly drafts = inject(CoffretDraftService);
+  private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
   readonly i18n = inject(I18nService);
 
@@ -164,9 +175,6 @@ export class BoxBuilderComponent implements OnInit {
     { n: 3, key: 'builder.stepOrder' }
   ];
 
-  // Order checkout state
-  readonly isCheckingOut = signal(false);
-  readonly confirmedOrder = signal<OrderResponse | null>(null);
 
   readonly filteredSweets = computed(() => {
     const catId = this.selectedCategoryId();
@@ -196,16 +204,7 @@ export class BoxBuilderComponent implements OnInit {
     Math.min(100, Math.round((this.totalPieces() / this.capacity()) * 100))
   );
 
-  readonly estimatedPrice = computed(() => {
-    const box = this.selectedBox();
-    if (box.fixedPrice && box.fixedPrice > 0) {
-      return box.fixedPrice;
-    }
-    return this.boxItems().reduce(
-      (sum, item) => sum + item.sweet.pricePerPiece * item.quantity,
-      0
-    );
-  });
+  readonly estimatedPrice = computed(() => priceOf(this.selectedBox(), this.boxItems()));
 
   readonly validation = computed(() =>
     BoxCompositionValidator.validate(
@@ -227,8 +226,7 @@ export class BoxBuilderComponent implements OnInit {
   readonly canCheckout = computed(
     () =>
       this.validation().isSuccess &&
-      Boolean(this.selectedBox().id) &&
-      !this.isCheckingOut()
+      Boolean(this.selectedBox().id)
   );
 
   readonly guidanceMessage = computed(() => {
@@ -257,11 +255,8 @@ export class BoxBuilderComponent implements OnInit {
     return res.errorMessage ?? this.i18n.t('builder.guidanceFallback');
   });
 
-  /** 1 = choosing the box, 2 = filling it, 3 = ready to order, 4 = ordered. */
+  /** 1 = choosing the box, 2 = filling it, 3 = ready to order. */
   readonly currentStep = computed(() => {
-    if (this.confirmedOrder()) {
-      return 4;
-    }
     if (this.validation().isSuccess) {
       return 3;
     }
@@ -288,6 +283,7 @@ export class BoxBuilderComponent implements OnInit {
         if (boxes.length > 0) {
           this.selectedBox.set(boxes[0]);
         }
+        this.restoreDraft(boxes, sweets);
         this.isLoading.set(false);
       },
       error: (err: unknown) => {
@@ -306,7 +302,6 @@ export class BoxBuilderComponent implements OnInit {
 
   selectBox(box: BoxDto): void {
     this.selectedBox.set(box);
-    this.confirmedOrder.set(null);
     this.lidOpen.set(true);
   }
 
@@ -333,7 +328,6 @@ export class BoxBuilderComponent implements OnInit {
     if (!this.lidOpen()) {
       this.lidOpen.set(true);
     }
-    this.confirmedOrder.set(null);
 
     const remaining = this.remainingPieces();
     const current = this.boxItems();
@@ -428,7 +422,7 @@ export class BoxBuilderComponent implements OnInit {
 
   clearBox(): void {
     this.boxItems.set([]);
-    this.confirmedOrder.set(null);
+    this.drafts.clear();
     this.lidOpen.set(true);
   }
 
@@ -492,64 +486,45 @@ export class BoxBuilderComponent implements OnInit {
     return Array.from({ length: capped }, (_, i) => i);
   }
 
+  /** Hands the coffret to checkout; guests sign in first and come back to it. */
   checkout(): void {
-    if (!this.validation().isSuccess) {
+    if (!this.canCheckout()) {
+      if (!this.selectedBox().id) {
+        this.snackBar.open(this.i18n.t('builder.snackNoBoxId'), this.i18n.t('builder.snackDismiss'), {
+          duration: 4000
+        });
+      }
       return;
     }
 
-    const box = this.selectedBox();
-    if (!box.id) {
-      this.snackBar.open(
-        this.i18n.t('builder.snackNoBoxId'),
-        this.i18n.t('builder.snackDismiss'),
-        { duration: 4000 }
-      );
+    this.drafts.save({
+      box: this.selectedBox(),
+      items: this.boxItems().map((item) => ({ sweet: item.sweet, quantity: item.quantity })),
+      finish: FINISH_OF_THEME[this.selectedCoffretTheme()]
+    });
+    void this.router.navigate(['/checkout']);
+  }
+
+  /** Puts back a coffret composed earlier (e.g. before signing in), if its box and sweets are still on sale. */
+  private restoreDraft(boxes: BoxDto[], sweets: SweetDto[]): void {
+    const draft = this.drafts.draft();
+    const box = draft && boxes.find((b) => b.id === draft.box.id);
+    if (!draft || !box) {
       return;
     }
 
-    this.isCheckingOut.set(true);
+    const items = draft.items
+      .map((item) => ({ sweet: sweets.find((s) => s.id === item.sweet.id), quantity: item.quantity }))
+      .filter((item): item is { sweet: SweetDto; quantity: number } => Boolean(item.sweet))
+      .map((item) => ({ ...item, bounceTick: 1 }));
 
-    this.catalogService
-      .createCustomBoxOrder({
-        boxId: box.id,
-        boxCapacity: box.capacity,
-        items: this.boxItems().map((item) => ({
-          sweetId: item.sweet.id,
-          quantity: item.quantity
-        }))
-      })
-      .subscribe({
-        next: (response) => {
-          this.isCheckingOut.set(false);
-          this.lidOpen.set(false);
-          this.confirmedOrder.set(response);
-          this.snackBar.open(
-            response.message,
-            this.i18n.t('builder.snackWonderful'),
-            { duration: 4000 }
-          );
-        },
-        error: (err: unknown) => {
-          this.isCheckingOut.set(false);
-          let message = this.i18n.t('builder.snackOrderError');
-          if (err instanceof HttpErrorResponse) {
-            if (err.error?.error) {
-              message = this.i18n.t('builder.snackValidationErr', {
-                error: err.error.error
-              });
-            } else if (typeof err.error === 'string' && err.error) {
-              message = err.error;
-            }
-          }
-          this.snackBar.open(message, this.i18n.t('builder.snackClose'), {
-            duration: 4000
-          });
-        }
-      });
+    this.selectedBox.set(box);
+    this.boxItems.set(items);
+    const theme = (Object.keys(FINISH_OF_THEME) as CoffretThemeId[]).find((id) => FINISH_OF_THEME[id] === draft.finish);
+    if (theme) {
+      this.selectedCoffretTheme.set(theme);
+    }
   }
 
-  startNewBox(): void {
-    this.clearBox();
-  }
 
 }

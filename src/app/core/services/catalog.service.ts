@@ -5,9 +5,6 @@ import { environment } from '../../../environments/environment';
 import {
   BoxDto,
   CategoryDto,
-  CreateCustomBoxRequest,
-  CreateFixedBoxRequest,
-  OrderResponse,
   SweetDto
 } from '../models/catalog.models';
 
@@ -28,13 +25,5 @@ export class CatalogService {
 
   getBoxes(): Observable<BoxDto[]> {
     return this.http.get<BoxDto[]>(`${this.apiUrl}/boxes`);
-  }
-
-  createCustomBoxOrder(payload: CreateCustomBoxRequest): Observable<OrderResponse> {
-    return this.http.post<OrderResponse>(`${this.apiUrl}/orders/custom-box`, payload);
-  }
-
-  createFixedBoxOrder(payload: CreateFixedBoxRequest): Observable<OrderResponse> {
-    return this.http.post<OrderResponse>(`${this.apiUrl}/orders/fixed-box`, payload);
   }
 }

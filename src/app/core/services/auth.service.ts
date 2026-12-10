@@ -58,7 +58,11 @@ export class AuthService {
     this._refreshToken.set(null);
     this._currentUser.set(null);
     if (redirect) {
-      void this.router.navigate(['/auth']);
+      // Session expired: sign in again, then come back to the same page.
+      const current = this.router.url;
+      void this.router.navigate(['/auth'], {
+        queryParams: current.startsWith('/auth') ? {} : { returnUrl: current }
+      });
     }
   }
 
