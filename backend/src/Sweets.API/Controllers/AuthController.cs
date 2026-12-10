@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 using Sweets.API.Common;
 using Sweets.Application.Auth;
 using Sweets.Infrastructure.Auth;
@@ -9,8 +10,9 @@ using Sweets.Infrastructure.Identity;
 namespace Sweets.API.Controllers;
 
 /// <summary>
-/// Sign-up, sign-in, token refresh and sign-out. Errors are { error, code } so the apps can
-/// translate them. Rate limited per IP address (see <see cref="RateLimits.Auth"/>).
+/// Customers sign up and sign in with Google only; e-mail and password sign-in is kept for the
+/// back office's admin accounts. Also token refresh and sign-out. Errors are { error, code } so
+/// the apps can translate them. Rate limited per IP address (see <see cref="RateLimits.Auth"/>).
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
@@ -20,36 +22,78 @@ public class AuthController(
     SignInManager<ApplicationUser> signInManager,
     IJwtService jwtService,
     RefreshTokenService refreshTokens,
+    IGoogleTokenValidator googleTokens,
+    IOptions<GoogleSettings> googleSettings,
     ILogger<AuthController> logger) : ControllerBase
 {
-    [HttpPost("register")]
-    public async Task<ActionResult<AuthResponse>> Register([FromBody] RegisterRequest request, CancellationToken ct)
-    {
-        var email = request.Email.Trim();
-        var user = new ApplicationUser
-        {
-            UserName = email,
-            Email = email,
-            FullName = request.FullName.Trim()
-        };
+    private const string GoogleProvider = "Google";
+    private const string AdminRole = "Admin";
 
-        var result = await userManager.CreateAsync(user, request.Password);
-        if (!result.Succeeded)
+    /// <summary>The public Google client id the storefront needs to show the Google button.</summary>
+    [HttpGet("google/config")]
+    [DisableRateLimiting]
+    public ActionResult<GoogleConfigDto> GoogleConfig() =>
+        Ok(new GoogleConfigDto(googleSettings.Value.IsConfigured ? googleSettings.Value.ClientId : null));
+
+    /// <summary>
+    /// Signs a customer in with a Google ID token, creating their account the first time.
+    /// An existing account with the same, Google-verified e-mail is linked rather than duplicated.
+    /// </summary>
+    [HttpPost("google")]
+    public async Task<ActionResult<AuthResponse>> Google([FromBody] GoogleSignInRequest request, CancellationToken ct)
+    {
+        if (!googleSettings.Value.IsConfigured)
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new { Error = "Google sign-in is not configured on the server.", Code = "GoogleNotConfigured" });
+
+        var identity = await googleTokens.ValidateAsync(request.Credential, ct);
+        if (identity is null)
+            return Unauthorized(new { Error = "Google could not confirm your identity. Please try again.", Code = "GoogleTokenInvalid" });
+        if (!identity.EmailVerified)
+            return BadRequest(new { Error = "Your Google e-mail address is not verified.", Code = "GoogleEmailUnverified" });
+
+        var user = await userManager.FindByLoginAsync(GoogleProvider, identity.Subject);
+        if (user is null)
         {
-            var duplicate = result.Errors.Any(e => e.Code is "DuplicateUserName" or "DuplicateEmail");
-            return BadRequest(new
+            user = await userManager.FindByEmailAsync(identity.Email);
+            if (user is null)
             {
-                Error = duplicate
-                    ? "An account already exists for this e-mail."
-                    : string.Join(" ", result.Errors.Select(e => e.Description)),
-                Code = duplicate ? "EmailTaken" : "WeakPassword",
-                Details = result.Errors.Select(e => e.Code)
-            });
+                user = new ApplicationUser
+                {
+                    UserName = identity.Email,
+                    Email = identity.Email,
+                    EmailConfirmed = true, // Google verified it
+                    FullName = string.IsNullOrWhiteSpace(identity.Name) ? identity.Email.Split('@')[0] : identity.Name.Trim()
+                };
+                // No password: the account can only be used through Google.
+                var created = await userManager.CreateAsync(user);
+                if (!created.Succeeded)
+                {
+                    logger.LogError("Could not create an account from Google: {Errors}",
+                        string.Join(", ", created.Errors.Select(e => e.Code)));
+                    return StatusCode(StatusCodes.Status500InternalServerError,
+                        new { Error = "We could not create your account. Please try again.", Code = "AccountCreationFailed" });
+                }
+            }
+
+            var linked = await userManager.AddLoginAsync(user, new UserLoginInfo(GoogleProvider, identity.Subject, GoogleProvider));
+            if (!linked.Succeeded)
+            {
+                logger.LogError("Could not link Google to account {UserId}: {Errors}", user.Id,
+                    string.Join(", ", linked.Errors.Select(e => e.Code)));
+                return StatusCode(StatusCodes.Status500InternalServerError,
+                    new { Error = "We could not sign you in. Please try again.", Code = "AccountCreationFailed" });
+            }
         }
+
+        if (await userManager.IsLockedOutAsync(user))
+            return StatusCode(StatusCodes.Status423Locked,
+                new { Error = "This account is temporarily locked.", Code = "LockedOut", RetryAfterMinutes = 15 });
 
         return Ok(await SignInAsync(user, ct));
     }
 
+    /// <summary>E-mail and password sign-in, for the back office's admin accounts only.</summary>
     [HttpPost("login")]
     public async Task<ActionResult<AuthResponse>> Login([FromBody] LoginRequest request, CancellationToken ct)
     {
@@ -73,6 +117,10 @@ public class AuthController(
         }
         if (!check.Succeeded)
             return InvalidCredentials();
+
+        // Customers use Google; passwords only open the back office.
+        if (!await userManager.IsInRoleAsync(user, AdminRole))
+            return BadRequest(new { Error = "Please sign in with Google.", Code = "UseGoogle" });
 
         return Ok(await SignInAsync(user, ct));
     }
@@ -123,3 +171,5 @@ public class AuthController(
         };
     }
 }
+
+public record GoogleConfigDto(string? ClientId);

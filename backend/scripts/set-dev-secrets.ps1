@@ -8,13 +8,16 @@
   (everyone is signed out when the key changes).
 
   powershell -ExecutionPolicy Bypass -File backend\scripts\set-dev-secrets.ps1
+  powershell -ExecutionPolicy Bypass -File backend\scripts\set-dev-secrets.ps1 -GoogleClientId <id>.apps.googleusercontent.com
 #>
 param(
     [string]$DbPassword,
     [string]$DbUser = 'postgres',
     [string]$DbHost = 'localhost',
     [int]$DbPort = 5432,
-    [string]$Database = 'sweets_dev'
+    [string]$Database = 'sweets_dev',
+    # OAuth web client id for "Sign in with Google" (Google Cloud Console > APIs & Services > Credentials).
+    [string]$GoogleClientId
 )
 
 $ErrorActionPreference = 'Stop'
@@ -35,6 +38,11 @@ $connection = "Host=$DbHost;Port=$DbPort;Database=$Database;Username=$DbUser;Pas
 
 dotnet user-secrets set 'Jwt:Secret' $jwtSecret --project $project | Out-Null
 dotnet user-secrets set 'ConnectionStrings:DefaultConnection' $connection --project $project | Out-Null
+
+if ($GoogleClientId) {
+    dotnet user-secrets set 'Google:ClientId' $GoogleClientId --project $project | Out-Null
+    Write-Host 'Google sign-in client id saved.'
+}
 
 Write-Host 'Development secrets saved for Sweets.API (Jwt:Secret, ConnectionStrings:DefaultConnection).'
 Write-Host 'They live in your user profile, not in the repository.'

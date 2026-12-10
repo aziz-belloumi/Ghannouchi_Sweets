@@ -2,19 +2,14 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Sweets.Application.Auth;
 
-public class RegisterRequest
+/// <summary>Customers sign up and sign in with Google: the ID token ("credential") from Google Identity Services.</summary>
+public class GoogleSignInRequest
 {
-    [Required, EmailAddress, MaxLength(256)]
-    public string Email { get; set; } = string.Empty;
-
-    /// <summary>8 to 128 characters with a letter and a digit (checked by Identity).</summary>
-    [Required, MinLength(8), MaxLength(128)]
-    public string Password { get; set; } = string.Empty;
-
-    [Required, MinLength(2), MaxLength(100)]
-    public string FullName { get; set; } = string.Empty;
+    [Required, MaxLength(4096)]
+    public string Credential { get; set; } = string.Empty;
 }
 
+/// <summary>E-mail and password: the back office (admin accounts) only.</summary>
 public class LoginRequest
 {
     [Required, EmailAddress, MaxLength(256)]

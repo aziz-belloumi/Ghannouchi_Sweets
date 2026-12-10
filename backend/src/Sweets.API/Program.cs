@@ -118,6 +118,10 @@ builder.Services.AddAuthentication(options =>
 builder.Services.AddScoped<IJwtService, JwtService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<RefreshTokenService>();
+
+// Customers sign in with Google (Google:ClientId; see set-dev-secrets.ps1).
+builder.Services.Configure<GoogleSettings>(builder.Configuration.GetSection(GoogleSettings.SectionName));
+builder.Services.AddSingleton<IGoogleTokenValidator, GoogleTokenValidator>();
 builder.Services.AddHostedService<RefreshTokenCleanup>();
 
 // 7. Abuse protection: per-IP limits on sign-in, per-customer limits on orders.

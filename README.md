@@ -84,7 +84,7 @@ Gastronomic Jewelry*, the language switcher, and the warm cream/gold palette des
 
 **`/auth` — the atelier door**
 
-- Sign-in and create-account tabs on a single card; the register tab adds a full-name field.
+- Customers sign up and sign in with **Google only** ("Continue with Google"); the account is created the first time. The button uses Google Identity Services and the client id from `GET /api/auth/google/config`.
 - Validation with translated messages: email format, password minimum 8 characters with a letter and a digit, full name
   minimum 2 characters, plus show/hide password.
 - Signature ratio chips advertise the allowed coffret splits before the user ever reaches the builder.
@@ -161,12 +161,12 @@ so there is no service or CQRS layer yet.
 
 | Path | Purpose |
 | --- | --- |
-| `core/services/auth.service.ts` | Signal-based session (`accessToken`, `refreshTokenValue`, `currentUser`, `isAuthenticated`), localStorage keys `gs_access_token` / `gs_refresh_token` / `gs_user`, login/register/refresh/logout |
+| `core/services/auth.service.ts` | Signal-based session (`accessToken`, `refreshTokenValue`, `currentUser`, `isAuthenticated`), localStorage keys `gs_access_token` / `gs_refresh_token` / `gs_user`, signInWithGoogle/refresh/logout |
 | `core/services/catalog.service.ts` | The five catalog/order HTTP calls against `environment.apiUrl` |
 | `core/services/i18n.service.ts` | `lang` signal persisted in `gs_lang`, `t('builder.x', { n })` lookup with `{{param}}` interpolation, keeps `<html lang>` in sync |
 | `core/interceptors/auth.interceptor.ts` | Adds the bearer header and performs a single-flight refresh on `401` (queues parallel requests, logs out when the refresh itself fails) |
 | `core/guards/auth.guard.ts` | `authGuard` redirects to `/auth`; `guestGuard` redirects to `/builder` |
-| `core/models/*` | `AuthResponse`, `AuthUser`, `LoginRequest`, `RegisterRequest`, `CategoryDto`, `SweetDto`, `BoxDto`, order payloads |
+| `core/models/*` | `AuthResponse`, `AuthUser`, `GoogleSignInRequest`, `GoogleConfig`, `CategoryDto`, `SweetDto`, `BoxDto`, order payloads |
 | `core/i18n/translations.ts` | `en` / `fr` dictionaries grouped under `heritage`, `auth` and `builder` |
 | `core/validators/box-composition.validator.ts` | Client mirror of the domain rules plus `getAllowedSplitPresets(capacity)` and localized error messages |
 | `features/auth/` | Reactive-forms sign-in / registration screen |
@@ -395,8 +395,9 @@ All routes are prefixed with `/api`. Authenticated routes expect `Authorization:
 
 | Method | Route | Auth | Description |
 | --- | --- | --- | --- |
-| `POST` | `/auth/register` | anonymous | Create an account; returns access + refresh tokens |
-| `POST` | `/auth/login` | anonymous | Sign in; returns access + refresh tokens |
+| `GET` | `/auth/google/config` | anonymous | Public Google client id (`null` when not configured) |
+| `POST` | `/auth/google` | anonymous | Customer sign-up / sign-in with a Google ID token (`{ credential }`); creates the account on first use, links an existing account with the same verified e-mail |
+| `POST` | `/auth/login` | anonymous | E-mail + password, **admin accounts only** (back office); customers get `400 UseGoogle` |
 | `POST` | `/auth/refresh` | anonymous | Exchange a valid refresh token for a new pair. Reusing an already-rotated token revokes the whole session |
 | `POST` | `/auth/logout` | anonymous | Revoke the session behind a refresh token (always `204`) |
 | `GET` | `/users/me` | bearer | Current user id, email and full name from the token claims |
@@ -464,7 +465,7 @@ Validation failures return `400` with `{ "error": "<CompositionError code or mes
 
 ## Authentication flow
 
-1. `POST /api/auth/login` (or `/register`) returns `{ accessToken, refreshToken, email, fullName }`.
+1. `POST /api/auth/google` (customers) or `/login` (admins) returns `{ accessToken, refreshToken, email, fullName }`.
 2. The SPA stores the tokens in `localStorage` (`gs_access_token`, `gs_refresh_token`, `gs_user`)
    and exposes them through signals in `AuthService`.
 3. `authInterceptor` attaches `Authorization: Bearer …` to every non-auth request.
@@ -482,7 +483,8 @@ The access token carries `sub`, `email`, `jti`, `fullName` and role claims; `Clo
 
 | Capability | Anonymous | Customer | Admin |
 | --- | --- | --- | --- |
-| Register / login / refresh | ✓ | ✓ | ✓ |
+| Google sign-in (creates the account) / refresh | ✓ | ✓ | ✓ |
+| Password sign-in | – | – | ✓ |
 | Browse categories, sweets and boxes | ✓ | ✓ | ✓ |
 | Read own profile (`/api/users/me`) | – | ✓ | ✓ |
 | Place, follow and cancel own orders | – | ✓ | ✓ |
@@ -490,7 +492,8 @@ The access token carries `sub`, `email`, `jti`, `fullName` and role claims; `Clo
 
 - Roles come from ASP.NET Identity; issued tokens include `ClaimTypes.Role` claims, and the write
   endpoints require `[Authorize(Roles = "Admin")]`.
-- **Passwords:** at least 8 characters with a letter and a digit, not containing the e-mail's name
+- **Google sign-in:** the API checks the ID token's signature, issuer, expiry and audience (`Google:ClientId`) and requires a Google-verified e-mail. Accounts created this way have no password.
+- **Passwords (admins):** at least 8 characters with a letter and a digit, not containing the e-mail's name
   part (`LetterAndDigitPasswordValidator`). Accounts made under the old 6-character rule can still
   sign in.
 - **Lockout:** 5 wrong passwords lock the account for 15 minutes (`423 LockedOut`). Unknown e-mails
@@ -524,6 +527,7 @@ The access token carries `sub`, `email`, `jti`, `fullName` and role claims; `Clo
 | `Jwt:Secret` | user-secrets / env `Jwt__Secret` | HMAC signing key, at least 32 bytes (never committed) |
 | `Jwt:Issuer` / `Audience` | `appsettings.json` | Token issuer and audience |
 | `Jwt:AccessTokenMinutes` / `RefreshTokenDays` | `appsettings.json` | 15 / 7 |
+| `Google:ClientId` | user-secrets / env `Google__ClientId` (`set-dev-secrets.ps1 -GoogleClientId …`) | OAuth web client id; add `http://localhost:4201` (and your site) to its authorised JavaScript origins |
 | `Seed:AdminPassword` | user-secrets / env `Seed__AdminPassword` | Password of the first admin account (only used when it does not exist yet) |
 | `apiUrl` | `src/environments/environment.development.ts` | `/api` (uses the dev proxy) |
 | `apiUrl` | `src/environments/environment.ts` | `http://localhost:5046/api` (production build) |
