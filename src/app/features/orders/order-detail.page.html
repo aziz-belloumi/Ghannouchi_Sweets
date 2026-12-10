@@ -39,7 +39,12 @@
     <!-- Where the order is -->
     <section class="gs-card progress">
       @if (order.status === 'Cancelled') {
-        <p class="progress__cancelled"><mat-icon>block</mat-icon>{{ i18n.t('statusHint.Cancelled') }}</p>
+        <p class="progress__cancelled">
+          <mat-icon>block</mat-icon>{{ i18n.t('statusHint.Cancelled') }}
+          @if (reachedAt().get('Cancelled'); as at) {
+            <span class="progress__when">· {{ shortDateTime(at) }}</span>
+          }
+        </p>
       } @else {
         <ol class="journey">
           @for (status of journey; track status; let i = $index) {
@@ -55,6 +60,9 @@
                 }
               </span>
               <span class="journey__label">{{ i18n.t('status.' + status) }}</span>
+              @if (i <= step() && reachedAt().get(status); as at) {
+                <span class="journey__date">{{ shortDateTime(at) }}</span>
+              }
             </li>
           }
         </ol>

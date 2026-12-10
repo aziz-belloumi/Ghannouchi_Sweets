@@ -349,3 +349,14 @@
     flex-direction: column;
   }
 }
+
+.journey__date {
+  margin-top: -0.3rem;
+  font-size: 0.7rem;
+  color: var(--gs-muted);
+  font-variant-numeric: lining-nums;
+}
+
+.progress__when {
+  color: var(--gs-muted);
+}

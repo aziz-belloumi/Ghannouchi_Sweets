@@ -48,4 +48,6 @@ export interface MyOrderDetail {
   giftMessage: string | null;
   notes: string | null;
   items: MyOrderItem[];
+  /** When the order reached each status, oldest first. */
+  history: { status: OrderStatus; at: string }[];
 }

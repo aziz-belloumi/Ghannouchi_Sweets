@@ -49,6 +49,14 @@ export class OrderDetailPage implements OnInit {
     const order = this.order();
     return order ? journeyIndex(order.status) : 0;
   });
+  /** When each status was reached (the latest time if it was reached more than once). */
+  readonly reachedAt = computed(() => {
+    const map = new Map<string, string>();
+    for (const step of this.order()?.history ?? []) {
+      map.set(step.status, step.at);
+    }
+    return map;
+  });
   readonly justPlaced = computed(() => this.placed() === '1' && this.order()?.status === 'Pending');
 
   ngOnInit(): void {
@@ -102,6 +110,16 @@ export class OrderDetailPage implements OnInit {
 
   longDate(isoDate: string): string {
     return formatLongDate(isoDate, this.i18n.lang());
+  }
+
+  shortDateTime(value: string): string {
+    return new Intl.DateTimeFormat(this.i18n.lang() === 'fr' ? 'fr-FR' : 'en-GB', {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Africa/Tunis'
+    }).format(new Date(value));
   }
 
   dateTime(value: string): string {

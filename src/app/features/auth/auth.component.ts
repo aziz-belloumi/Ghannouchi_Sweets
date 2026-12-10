@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { MatButtonModule } from '@angular/material/button';
@@ -11,6 +11,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { safeReturnUrl } from '../../core/guards/auth.guard';
 import { AuthService } from '../../core/services/auth.service';
+import { apiErrorMessage } from '../../core/utils/api-error';
 import { I18nService } from '../../core/services/i18n.service';
 import { SiteFooterComponent } from '../../shared/components/site-footer.component';
 import { SiteHeaderComponent } from '../../shared/components/site-header.component';
@@ -62,13 +63,14 @@ export class AuthComponent {
 
   readonly loginForm = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(6)]]
+    // No length rule here: accounts created under the old 6-character rule must still sign in.
+    password: ['', [Validators.required]]
   });
 
   readonly registerForm = this.fb.nonNullable.group({
     fullName: ['', [Validators.required, Validators.minLength(2)]],
     email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(6)]]
+    password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(128), lettersAndDigits]]
   });
 
   setMode(nextMode: 'login' | 'register'): void {
@@ -127,6 +129,11 @@ export class AuthComponent {
       if (err.status === 0 || err.status === 502 || err.status === 504) {
         return this.i18n.t('auth.serverOffline');
       }
+      // The API answers { error, code }: show the translated message for known codes.
+      const translated = apiErrorMessage(err, this.i18n, '');
+      if (translated) {
+        return translated;
+      }
       if (typeof err.error === 'string' && err.error.trim().length > 0) {
         return err.error;
       }
@@ -149,4 +156,13 @@ export class AuthComponent {
   private continue(): void {
     void this.router.navigateByUrl(safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl')));
   }
+}
+
+/** Same rule as the API: at least one letter and one digit. */
+export function lettersAndDigits(control: AbstractControl<string>): ValidationErrors | null {
+  const value = control.value ?? '';
+  if (!value) {
+    return null;
+  }
+  return /\p{L}/u.test(value) && /\d/.test(value) ? null : { passwordStrength: true };
 }

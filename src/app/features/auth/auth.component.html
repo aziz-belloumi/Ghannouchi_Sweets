@@ -172,6 +172,8 @@
               <mat-error>{{ i18n.t('auth.passwordRequired') }}</mat-error>
             } @else if (registerForm.controls.password.hasError('minlength') && registerForm.controls.password.touched) {
               <mat-error>{{ i18n.t('auth.passwordMin') }}</mat-error>
+            } @else if (registerForm.controls.password.hasError('passwordStrength') && registerForm.controls.password.touched) {
+              <mat-error>{{ i18n.t('auth.passwordStrength') }}</mat-error>
             }
           </mat-form-field>
 

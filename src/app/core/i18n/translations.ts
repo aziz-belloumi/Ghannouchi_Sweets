@@ -41,9 +41,10 @@ export const TRANSLATIONS = {
       emailRequired: 'Email is required',
       emailInvalid: 'Enter a valid email address',
       passwordLabel: 'Password',
-      passwordPlaceholder: 'At least 6 characters',
+      passwordPlaceholder: 'At least 8 characters, a letter and a digit',
       passwordRequired: 'Password is required',
-      passwordMin: 'Minimum 6 characters required',
+      passwordMin: 'Minimum 8 characters required',
+      passwordStrength: 'Use at least one letter and one digit',
       showPassword: 'Show password',
       hidePassword: 'Hide password',
       signInBtn: 'Sign in',
@@ -283,7 +284,13 @@ export const TRANSLATIONS = {
       DuplicateSweet: 'Each sweet can appear only once.',
       UnevenSplit: 'The quantities must follow an allowed split.',
       QuantityMismatch: 'Fill the coffret to its exact capacity.',
-      InvalidCapacity: 'This coffret size is not valid.'
+      InvalidCapacity: 'This coffret size is not valid.',
+      InvalidCredentials: 'Invalid email or password.',
+      LockedOut: 'Too many failed attempts. For your security, try again in 15 minutes.',
+      EmailTaken: 'An account already exists for this email. Sign in instead.',
+      WeakPassword: 'Choose a stronger password: at least 8 characters with a letter and a digit, not containing your email.',
+      TooManyRequests: 'Too many attempts. Please wait a minute and try again.',
+      SessionExpired: 'Your session has ended. Please sign in again.'
     }
   },
   fr: {
@@ -327,9 +334,10 @@ export const TRANSLATIONS = {
       emailRequired: 'L’adresse e-mail est requise',
       emailInvalid: 'Entrez une adresse e-mail valide',
       passwordLabel: 'Mot de passe',
-      passwordPlaceholder: 'Au moins 6 caractères',
+      passwordPlaceholder: 'Au moins 8 caractères, une lettre et un chiffre',
       passwordRequired: 'Le mot de passe est requis',
-      passwordMin: 'Minimum 6 caractères requis',
+      passwordMin: 'Minimum 8 caractères requis',
+      passwordStrength: 'Utilisez au moins une lettre et un chiffre',
       showPassword: 'Afficher le mot de passe',
       hidePassword: 'Masquer le mot de passe',
       signInBtn: 'Se connecter',
@@ -573,7 +581,13 @@ export const TRANSLATIONS = {
       DuplicateSweet: 'Chaque douceur ne peut apparaître qu’une fois.',
       UnevenSplit: 'Les quantités doivent suivre une répartition autorisée.',
       QuantityMismatch: 'Remplissez le coffret à sa capacité exacte.',
-      InvalidCapacity: 'Cette taille de coffret n’est pas valide.'
+      InvalidCapacity: 'Cette taille de coffret n’est pas valide.',
+      InvalidCredentials: 'E-mail ou mot de passe incorrect.',
+      LockedOut: 'Trop de tentatives échouées. Par sécurité, réessayez dans 15 minutes.',
+      EmailTaken: 'Un compte existe déjà pour cet e-mail. Connectez-vous plutôt.',
+      WeakPassword: 'Choisissez un mot de passe plus sûr : 8 caractères minimum avec une lettre et un chiffre, sans votre e-mail.',
+      TooManyRequests: 'Trop de tentatives. Patientez une minute puis réessayez.',
+      SessionExpired: 'Votre session a expiré. Veuillez vous reconnecter.'
     }
   }
 } as const;

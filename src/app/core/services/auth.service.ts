@@ -51,6 +51,11 @@ export class AuthService {
   }
 
   logout(redirect = true): void {
+    // End the session on the server too, so the refresh token cannot be reused.
+    const refreshToken = this._refreshToken();
+    if (refreshToken) {
+      this.http.post(`${this.apiUrl}/logout`, { refreshToken }).subscribe({ error: () => undefined });
+    }
     localStorage.removeItem(ACCESS_TOKEN_KEY);
     localStorage.removeItem(REFRESH_TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
