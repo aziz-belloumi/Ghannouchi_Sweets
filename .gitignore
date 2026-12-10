@@ -1,0 +1,4 @@
+# The two Angular apps live on their own branches (admin, customer).
+# Local copies or leftovers of them must not be committed to main.
+/sweets-admin/
+/sweets-frontend/

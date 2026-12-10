@@ -5,12 +5,23 @@ sweets boxes (*coffret-écrin*). Customers create an account, pick a box, compos
 sweets catalog and place an order. The domain layer guarantees that every composition follows the
 house ratios — a full box, half/half, one-third/two-thirds, or three equal parts.
 
-The repository contains two applications that run side by side:
+The project is made of three applications. Each one lives on its own branch of this repository:
 
-| Folder | What it is |
+| Branch | What it is |
 | --- | --- |
-| `backend/` | ASP.NET Core 10 REST API — layered solution (Domain / Application / Infrastructure / API) |
-| `sweets-frontend/` | Angular 22 standalone SPA — Angular Material, CDK drag & drop, signals |
+| `main` | Backend — ASP.NET Core 10 REST API, layered solution in `backend/` (Domain / Application / Infrastructure / API), plus this documentation |
+| `customer` | Customer storefront — Angular 22 standalone SPA (Angular Material, CDK drag & drop, signals), port 4200 |
+| `admin` | Back office — Angular 22 + NgRx Signal Store, port 4300 |
+
+On the `customer` and `admin` branches the Angular app sits at the root of the branch. To work on
+all three at once, check each branch out in its own folder:
+
+```powershell
+git clone https://github.com/aziz-belloumi/Ghannouchi_Sweets.git
+cd Ghannouchi_Sweets
+git worktree add ../Ghannouchi_Sweets-customer customer
+git worktree add ../Ghannouchi_Sweets-admin admin
+```
 
 ---
 
@@ -194,6 +205,7 @@ Builder state is entirely signal-driven:
 Ghannouchi_Sweets/
 ├── README.md                     ← this file
 ├── backend/
+│   ├── .gitignore
 │   ├── Sweets.slnx               ← .NET solution (new XML format)
 │   ├── src/
 │   │   ├── Sweets.API/           ← controllers, Program.cs, appsettings
@@ -202,22 +214,11 @@ Ghannouchi_Sweets/
 │   │   └── Sweets.Infrastructure/← AppDbContext, EF configurations, migrations,
 │   │                               Identity user, JWT service, DbSeeder
 │   └── tests/
-│       └── Sweets.Domain.Tests/  ← xUnit tests for composition rules and order status
-├── sweets-admin/                 ← back-office Angular app (port 4300), see "Admin back office"
-└── sweets-frontend/
-    ├── angular.json, proxy.conf.json, package.json
-    └── src/
-        ├── app/
-        │   ├── core/             ← guards, interceptor, i18n, models, services, validators
-        │   ├── features/
-        │   │   ├── auth/         ← login/register screen
-        │   │   └── box-builder/  ← the coffret builder
-        │   ├── shared/components/← language switcher, sweet artwork
-        │   └── app.routes.ts / app.config.ts
-        └── environments/         ← apiUrl per configuration
+│       └── Sweets.Domain.Tests/  ← xUnit tests for composition rules, order status and reports
+└── .gitignore                    ← keeps local copies of the Angular apps out of main
 ```
 
-Routes: `/auth` (guest only) and `/builder` (authenticated); everything else redirects to `/builder`.
+Storefront routes (`customer` branch): `/auth` (guest only) and `/builder` (authenticated); everything else redirects to `/builder`.
 
 ---
 
@@ -327,13 +328,14 @@ dotnet ef migrations add <Name> --project src/Sweets.Infrastructure --startup-pr
 
 ### 3. Frontend
 
+From a checkout of the `customer` branch:
+
 ```powershell
-cd sweets-frontend
 npm install
 npm start
 ```
 
-Open `http://localhost:4200`. The back office runs the same way from `sweets-admin` on
+Open `http://localhost:4200`. The back office runs the same way from the `admin` branch on
 `http://localhost:4300` (see [Admin back office](#admin-back-office)). Each dev server uses `proxy.conf.json` to forward `/api/**` to
 `http://localhost:5046`, so `environment.development.ts` can keep `apiUrl: '/api'`.
 
@@ -377,11 +379,11 @@ PostgreSQL (`SELECT * FROM categories;`, etc.).
 | Add a migration | `dotnet ef migrations add <Name> --project src/Sweets.Infrastructure --startup-project src/Sweets.API` | `backend/` |
 | Run the API | `dotnet run --project src/Sweets.API` | `backend/` |
 | Run backend tests | `dotnet test Sweets.slnx` | `backend/` |
-| Install frontend dependencies | `npm install` | `sweets-frontend/` |
-| Start the dev server | `npm start` (alias for `ng serve`) | `sweets-frontend/` |
-| Production build | `npm run build` | `sweets-frontend/` |
-| Run frontend tests | `npm test` (Vitest through `ng test`) | `sweets-frontend/` |
-| Format with Prettier | `npx prettier --write .` | `sweets-frontend/` |
+| Install frontend dependencies | `npm install` | `customer` / `admin` branch |
+| Start the dev server | `npm start` (alias for `ng serve`) | `customer` / `admin` branch |
+| Production build | `npm run build` | `customer` / `admin` branch |
+| Run frontend tests | `npm test` (Vitest through `ng test`) | `customer` / `admin` branch |
+| Format with Prettier | `npx prettier --write .` | `customer` / `admin` branch |
 
 ---
 
@@ -541,11 +543,11 @@ warm ivory, the sand-coloured waves of the logo background, and a sparing champa
 
 ## Admin back office
 
-`sweets-admin/` is a separate Angular app for the atelier team. It uses the same API and the same
+The `admin` branch holds a separate Angular app for the atelier team. It uses the same API and the same
 brand, and only accounts with the `Admin` role can sign in.
 
 ```powershell
-cd sweets-admin
+# in a checkout of the admin branch
 npm install
 npm start          # http://localhost:4300, proxies /api to http://localhost:5046
 ```
@@ -589,16 +591,15 @@ dotnet test backend/Sweets.slnx
 Covers `BoxCompositionValidator`: full box, 15/15, 10/20, 20/10, 10/10/10, and the invalid cases
 (wrong total, duplicates, too many varieties, bad splits).
 
-Frontend (Vitest via `ng test`):
+Storefront (`customer` branch, Vitest via `ng test`):
 
 ```powershell
-cd sweets-frontend
 npm test
 ```
 
 Specs: `box-composition.validator.spec.ts`, `i18n.service.spec.ts`, `app.spec.ts`.
 
-Back office (`cd sweets-admin; npm test`): orders store, admin guard, API error parsing, slugify
+Back office (`admin` branch, `npm test`): sales report store and period helpers, CSV export, orders store, admin guard, API error parsing, slugify
 and the dinar pipe.
 
 ---
@@ -609,8 +610,7 @@ and the dinar pipe.
 # API
 dotnet publish backend/src/Sweets.API -c Release -o publish/api
 
-# SPA
-cd sweets-frontend
+# Storefront (customer branch) — the back office (admin branch) builds the same way
 npm run build
 # output: dist/sweets-frontend/browser/
 ```
