@@ -5,7 +5,7 @@ namespace Sweets.Infrastructure.Persistence;
 
 public static class DbSeeder
 {
-    public static async Task SeedAsync(UserManager<ApplicationUser> userManager, RoleManager<IdentityRole> roleManager)
+    public static async Task SeedAsync(UserManager<ApplicationUser> userManager, RoleManager<IdentityRole> roleManager, string? adminPassword)
     {
         // 1. Create the Admin role if it doesn't exist
         var adminRole = "Admin";
@@ -20,6 +20,10 @@ public static class DbSeeder
 
         if (adminUser == null)
         {
+            // No password configured (production without Seed:AdminPassword): create no admin.
+            if (string.IsNullOrWhiteSpace(adminPassword))
+                return;
+
             var newAdmin = new ApplicationUser
             {
                 UserName = adminEmail,
@@ -28,8 +32,11 @@ public static class DbSeeder
                 EmailConfirmed = true
             };
 
-            // We use a strong default password here
-            await userManager.CreateAsync(newAdmin, "Admin123!");
+            // Password from configuration (see Program.cs).
+            var created = await userManager.CreateAsync(newAdmin, adminPassword);
+            if (!created.Succeeded)
+                throw new InvalidOperationException("Could not create the admin account: " +
+                    string.Join(" ", created.Errors.Select(e => e.Description)));
 
             // Assign the Admin role to the user
             await userManager.AddToRoleAsync(newAdmin, adminRole);

@@ -85,7 +85,7 @@ Gastronomic Jewelry*, the language switcher, and the warm cream/gold palette des
 **`/auth` — the atelier door**
 
 - Sign-in and create-account tabs on a single card; the register tab adds a full-name field.
-- Validation with translated messages: email format, password minimum 6 characters, full name
+- Validation with translated messages: email format, password minimum 8 characters with a letter and a digit, full name
   minimum 2 characters, plus show/hide password.
 - Signature ratio chips advertise the allowed coffret splits before the user ever reaches the builder.
 - Network errors surface as *"cannot reach the server at http://localhost:5046"*.
@@ -397,7 +397,8 @@ All routes are prefixed with `/api`. Authenticated routes expect `Authorization:
 | --- | --- | --- | --- |
 | `POST` | `/auth/register` | anonymous | Create an account; returns access + refresh tokens |
 | `POST` | `/auth/login` | anonymous | Sign in; returns access + refresh tokens |
-| `POST` | `/auth/refresh` | anonymous | Exchange a valid refresh token for a new pair (old token revoked) |
+| `POST` | `/auth/refresh` | anonymous | Exchange a valid refresh token for a new pair. Reusing an already-rotated token revokes the whole session |
+| `POST` | `/auth/logout` | anonymous | Revoke the session behind a refresh token (always `204`) |
 | `GET` | `/users/me` | bearer | Current user id, email and full name from the token claims |
 | `GET` | `/categories` | anonymous | Active categories ordered by `sortOrder` |
 | `POST` | `/categories` | `Admin` | Create a category |
@@ -484,19 +485,34 @@ The access token carries `sub`, `email`, `jti`, `fullName` and role claims; `Clo
 | Register / login / refresh | ✓ | ✓ | ✓ |
 | Browse categories, sweets and boxes | ✓ | ✓ | ✓ |
 | Read own profile (`/api/users/me`) | – | ✓ | ✓ |
-| Place custom or fixed box orders | – | ✓ | ✓ |
-| Create categories, sweets and boxes | – | – | ✓ |
+| Place, follow and cancel own orders | – | ✓ | ✓ |
+| Manage catalog, orders, customers, reports (`/api/admin/*`) | – | – | ✓ |
 
 - Roles come from ASP.NET Identity; issued tokens include `ClaimTypes.Role` claims, and the write
   endpoints require `[Authorize(Roles = "Admin")]`.
-- The Identity password policy is deliberately relaxed: **minimum 6 characters**, with no digit,
-  case or symbol requirements (`Program.cs`).
-- Access tokens are HS256 and valid for 15 minutes; validation checks issuer, audience, lifetime and
-  signature with zero clock skew.
-- Refresh tokens are 64 random bytes encoded as base64, stored server-side for 7 days, revoked when
-  used and re-issued on every refresh.
-- The SPA keeps both tokens in `localStorage`, so any injected script can read them. Moving the
-  refresh token to an http-only cookie would be the hardening step.
+- **Passwords:** at least 8 characters with a letter and a digit, not containing the e-mail's name
+  part (`LetterAndDigitPasswordValidator`). Accounts made under the old 6-character rule can still
+  sign in.
+- **Lockout:** 5 wrong passwords lock the account for 15 minutes (`423 LockedOut`). Unknown e-mails
+  and wrong passwords get the same `401 InvalidCredentials`.
+- **Rate limits:** `/api/auth/*` allows 10 requests a minute per IP; placing and cancelling orders
+  10 a minute per customer (`429 TooManyRequests` with `Retry-After`). Behind a reverse proxy,
+  enable forwarded headers so limits apply to the real client IP.
+- **Access tokens** are HS256, valid 15 minutes, checked for issuer, audience, lifetime (30 s skew)
+  and signature.
+- **Refresh tokens** are 64 random bytes; only their SHA-256 hash is stored. Each refresh rotates the
+  token within a session "family"; presenting a rotated token again (a stolen copy) revokes the
+  family. Lifetime follows `Jwt:RefreshTokenDays`; expired tokens are purged daily. Signing out
+  calls `/auth/logout`.
+- **Headers:** `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, a
+  deny-all `Content-Security-Policy` on API responses, and HSTS outside development. Request bodies
+  are capped at 1 MB.
+- **Admin account:** created on first start from `Seed:AdminPassword` (user-secrets or
+  `Seed__AdminPassword`). Development falls back to `Admin123!`; production creates no admin
+  without it.
+- **Order history:** every status change records who made it and when (`OrderStatusChanges`).
+- The SPAs keep both tokens in `localStorage`, so an injected script could read them. Moving the
+  refresh token to an http-only cookie is the next hardening step.
 
 ---
 
@@ -508,6 +524,7 @@ The access token carries `sub`, `email`, `jti`, `fullName` and role claims; `Clo
 | `Jwt:Secret` | user-secrets / env `Jwt__Secret` | HMAC signing key, at least 32 bytes (never committed) |
 | `Jwt:Issuer` / `Audience` | `appsettings.json` | Token issuer and audience |
 | `Jwt:AccessTokenMinutes` / `RefreshTokenDays` | `appsettings.json` | 15 / 7 |
+| `Seed:AdminPassword` | user-secrets / env `Seed__AdminPassword` | Password of the first admin account (only used when it does not exist yet) |
 | `apiUrl` | `src/environments/environment.development.ts` | `/api` (uses the dev proxy) |
 | `apiUrl` | `src/environments/environment.ts` | `http://localhost:5046/api` (production build) |
 | Proxy target | `proxy.conf.json` | `http://localhost:5046` |

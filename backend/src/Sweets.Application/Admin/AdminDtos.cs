@@ -80,7 +80,8 @@ public class UpsertBoxRequest
     [Required, MaxLength(200)]
     public string NameFr { get; set; } = string.Empty;
 
-    [Range(1, 500)]
+    /// <summary>A multiple of 6 (see Box.CapacityStep) so every split is whole.</summary>
+    [Range(6, 300)]
     public int Capacity { get; set; }
 
     /// <summary>"Fixed" or "PerPiece".</summary>
@@ -142,7 +143,11 @@ public record AdminOrderDetailDto(
     string? City,
     string? Finish,
     string? GiftMessage,
-    string? Notes);
+    string? Notes,
+    IReadOnlyList<StatusChangeDto> History);
+
+/// <summary>One step in an order's history. <c>By</c> is a display name ("Customer" for the buyer).</summary>
+public record StatusChangeDto(string? From, string To, DateTime At, string? By);
 
 public record PagedResult<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);
 
@@ -181,4 +186,6 @@ public record DashboardDto(
     IReadOnlyList<DailyRevenueDto> RevenueLast14Days,
     IReadOnlyList<StatusCountDto> StatusBreakdown,
     IReadOnlyList<TopSweetDto> TopSweets,
-    IReadOnlyList<AdminOrderSummaryDto> RecentOrders);
+    IReadOnlyList<AdminOrderSummaryDto> RecentOrders,
+    int DueToday,
+    IReadOnlyList<AdminOrderSummaryDto> Upcoming);

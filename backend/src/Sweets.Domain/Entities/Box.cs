@@ -24,6 +24,16 @@ public class Box
         NameFr = string.Empty;
     }
 
+    /// <summary>
+    /// Capacities are multiples of 6 so that every allowed split (halves, thirds, one-third/two-thirds)
+    /// is a whole number of pieces.
+    /// </summary>
+    public const int CapacityStep = 6;
+    public const int MaxCapacity = 300;
+
+    public static bool IsValidCapacity(int capacity) =>
+        capacity >= CapacityStep && capacity <= MaxCapacity && capacity % CapacityStep == 0;
+
     public Box(
         string nameAr,
         string nameFr,
@@ -33,8 +43,8 @@ public class Box
         string? imageUrl = null,
         int sortOrder = 0)
     {
-        if (capacity <= 0)
-            throw new ArgumentException("Capacity must be positive.", nameof(capacity));
+        if (!IsValidCapacity(capacity))
+            throw new ArgumentException($"Capacity must be a multiple of {CapacityStep} between {CapacityStep} and {MaxCapacity}.", nameof(capacity));
 
         if (priceMode == BoxPriceMode.Fixed && (fixedPrice is null || fixedPrice <= 0))
             throw new ArgumentException("Fixed price required and must be positive.", nameof(fixedPrice));
@@ -61,8 +71,8 @@ public class Box
     {
         if (string.IsNullOrWhiteSpace(nameFr) || string.IsNullOrWhiteSpace(nameAr))
             throw new ArgumentException("Both names are required.");
-        if (capacity <= 0)
-            throw new ArgumentException("Capacity must be positive.", nameof(capacity));
+        if (!IsValidCapacity(capacity))
+            throw new ArgumentException($"Capacity must be a multiple of {CapacityStep} between {CapacityStep} and {MaxCapacity}.", nameof(capacity));
         if (priceMode == BoxPriceMode.Fixed && (fixedPrice is null || fixedPrice <= 0))
             throw new ArgumentException("Fixed price required and must be positive.", nameof(fixedPrice));
 

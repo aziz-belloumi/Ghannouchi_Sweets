@@ -23,6 +23,8 @@ public class Order
     public DateTime CreatedAt { get; private set; } = DateTime.UtcNow;
     public DateTime? UpdatedAt { get; private set; }
     public List<OrderItem> Items { get; private set; } = new();
+    /// <summary>Every status the order went through, oldest first.</summary>
+    public List<OrderStatusChange> History { get; private set; } = new();
 
     // Checkout details. Empty on orders placed before checkout existed.
     public FulfillmentMethod? Method { get; private set; }
@@ -44,6 +46,7 @@ public class Order
         BoxId = boxId;
         TotalPrice = totalPrice;
         Items = items;
+        History.Add(new OrderStatusChange(null, OrderStatus.Pending, CreatedAt, userId.ToString(), null));
 
         if (checkout is not null)
         {
@@ -67,7 +70,7 @@ public class Order
     /// <summary>Customers may cancel on their own only before the atelier has confirmed the order.</summary>
     public bool CanBeCancelledByCustomer => Status == OrderStatus.Pending;
 
-    public Result CancelByCustomer()
+    public Result CancelByCustomer(string? customerName = null)
     {
         if (!CanBeCancelledByCustomer)
         {
@@ -75,7 +78,7 @@ public class Order
                 "NotCancellable",
                 "This order is already being prepared and can no longer be cancelled online. Please call the atelier.");
         }
-        return ChangeStatus(OrderStatus.Cancelled);
+        return ChangeStatus(OrderStatus.Cancelled, UserId.ToString(), customerName);
     }
 
     public bool IsFinal => Status is OrderStatus.Delivered or OrderStatus.Cancelled;
@@ -91,7 +94,8 @@ public class Order
             : new[] { OrderStatus.Cancelled };
     }
 
-    public Result ChangeStatus(OrderStatus newStatus)
+    /// <param name="changedBy">User id of whoever makes the change, kept in <see cref="History"/>.</param>
+    public Result ChangeStatus(OrderStatus newStatus, string? changedBy = null, string? changedByName = null)
     {
         if (newStatus == Status)
             return Result.Success();
@@ -103,8 +107,10 @@ public class Order
                 $"An order cannot move from {Status} to {newStatus}.");
         }
 
+        var now = DateTime.UtcNow;
+        History.Add(new OrderStatusChange(Status, newStatus, now, changedBy, changedByName));
         Status = newStatus;
-        UpdatedAt = DateTime.UtcNow;
+        UpdatedAt = now;
         return Result.Success();
     }
 }

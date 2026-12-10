@@ -97,4 +97,8 @@ public record MyOrderDetailDto(
     string? Finish,
     string? GiftMessage,
     string? Notes,
-    IReadOnlyList<MyOrderItemDto> Items);
+    IReadOnlyList<MyOrderItemDto> Items,
+    IReadOnlyList<MyStatusStepDto> History);
+
+/// <summary>When the order reached each status, oldest first.</summary>
+public record MyStatusStepDto(string Status, DateTime At);

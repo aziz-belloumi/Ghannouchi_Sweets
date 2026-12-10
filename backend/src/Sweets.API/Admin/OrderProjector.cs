@@ -122,7 +122,15 @@ public sealed class OrderProjector
             order.City,
             order.Finish?.ToString(),
             order.GiftMessage,
-            order.Notes);
+            order.Notes,
+            order.History
+                .OrderBy(h => h.ChangedAt)
+                .Select(h => new StatusChangeDto(
+                    h.FromStatus?.ToString(),
+                    h.ToStatus.ToString(),
+                    h.ChangedAt,
+                    h.ChangedBy == order.UserId.ToString() ? "Customer" : h.ChangedByName))
+                .ToList());
     }
 
     private static string NameOr(string saved, string fallback) =>

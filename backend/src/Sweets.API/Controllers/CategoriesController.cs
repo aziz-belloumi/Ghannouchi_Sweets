@@ -23,18 +23,5 @@ public class CategoriesController(AppDbContext dbContext) : ControllerBase
         return Ok(categories);
     }
 
-    [HttpPost]
-    [Authorize(Roles = "Admin")]
-    public async Task<IActionResult> CreateCategory([FromBody] CategoryDto request)
-    {
-        // Note: Domain entities have private setters, so you might need a constructor here too.
-        // For now, let's assume you have a constructor like this:
-        var category = new Category(request.NameAr, request.NameFr, request.Slug, request.ImageUrl, request.SortOrder);
-
-        dbContext.Categories.Add(category);
-        await dbContext.SaveChangesAsync();
-
-        return Ok(category);
-    }
+    // Catalog changes go through the admin API (api/admin/catalog), which validates them.
 }
-

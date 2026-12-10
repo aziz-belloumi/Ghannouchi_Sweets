@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sweets.API.Admin;
+using Sweets.API.Common;
 using Sweets.Application.Admin;
 using Sweets.Domain.Orders;
 using Sweets.Infrastructure.Identity;
@@ -18,6 +19,7 @@ public class AdminDashboardController(
     UserManager<ApplicationUser> userManager) : ControllerBase
 {
     private const int RevenueDays = 14;
+    private const int UpcomingDays = 7;
 
     [HttpGet]
     public async Task<ActionResult<DashboardDto>> Get(CancellationToken ct)
@@ -27,13 +29,15 @@ public class AdminDashboardController(
         // Cancelled orders never count towards revenue.
         var billable = orders.Where(o => o.Status != OrderStatus.Cancelled).ToList();
         var totalRevenue = billable.Sum(o => o.TotalPrice);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        // Days follow the atelier's calendar (Tunisia), like the sales report.
+        var today = ShopClock.Today;
+        DateOnly ShopDay(DateTime utc) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, ShopClock.TimeZone));
 
         var revenueByDay = Enumerable.Range(0, RevenueDays)
             .Select(offset => today.AddDays(offset - RevenueDays + 1))
             .Select(day =>
             {
-                var dayOrders = billable.Where(o => DateOnly.FromDateTime(o.CreatedAt) == day).ToList();
+                var dayOrders = billable.Where(o => ShopDay(o.CreatedAt) == day).ToList();
                 return new DailyRevenueDto(day, dayOrders.Sum(o => o.TotalPrice), dayOrders.Count);
             })
             .ToList();
@@ -60,7 +64,17 @@ public class AdminDashboardController(
             .ToList();
 
         var recent = orders.OrderByDescending(o => o.CreatedAt).Take(6).ToList();
-        var projector = await OrderProjector.CreateAsync(dbContext, recent, ct);
+
+        // The atelier's plan: open orders to hand over in the coming week, soonest first.
+        var horizon = today.AddDays(UpcomingDays - 1);
+        var upcoming = orders
+            .Where(o => !o.IsFinal && o.RequestedDate is { } d && d >= today && d <= horizon)
+            .OrderBy(o => o.RequestedDate).ThenBy(o => o.Slot).ThenBy(o => o.CreatedAt)
+            .Take(20)
+            .ToList();
+        var dueToday = orders.Count(o => !o.IsFinal && o.RequestedDate == today);
+
+        var projector = await OrderProjector.CreateAsync(dbContext, recent.Concat(upcoming).DistinctBy(o => o.Id).ToList(), ct);
 
         var admins = await userManager.GetUsersInRoleAsync("Admin");
         var customerCount = await dbContext.Users.CountAsync(ct) - admins.Count;
@@ -70,13 +84,15 @@ public class AdminDashboardController(
             TotalRevenue: totalRevenue,
             AverageOrderValue: billable.Count == 0 ? 0 : Math.Round(totalRevenue / billable.Count, 3),
             OpenOrders: orders.Count(o => !o.IsFinal),
-            OrdersToday: orders.Count(o => DateOnly.FromDateTime(o.CreatedAt) == today),
+            OrdersToday: orders.Count(o => ShopDay(o.CreatedAt) == today),
             CustomerCount: Math.Max(0, customerCount),
             ActiveSweets: await dbContext.Sweets.CountAsync(s => s.IsActive, ct),
             RevenueLast14Days: revenueByDay,
             StatusBreakdown: statusBreakdown,
             TopSweets: topSweets,
-            RecentOrders: recent.Select(projector.ToSummary).ToList());
+            RecentOrders: recent.Select(projector.ToSummary).ToList(),
+            DueToday: dueToday,
+            Upcoming: upcoming.Select(projector.ToSummary).ToList());
 
         return Ok(dto);
     }

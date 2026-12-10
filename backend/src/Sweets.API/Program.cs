@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using Sweets.API.Common;
+using Sweets.Infrastructure.Auth;
 using Sweets.Infrastructure.Identity;
 using Sweets.Infrastructure.Persistence;
 using System.Text;
@@ -63,14 +65,24 @@ builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connect
 // 3. Identity
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 {
+    // At least 8 characters with a letter and a digit (LetterAndDigitPasswordValidator).
     options.Password.RequireDigit = false;
     options.Password.RequireLowercase = false;
     options.Password.RequireNonAlphanumeric = false;
     options.Password.RequireUppercase = false;
-    options.Password.RequiredLength = 6;
+    options.Password.RequiredLength = 8;
+    options.Password.RequiredUniqueChars = 4;
+
+    // 5 wrong passwords lock the account for 15 minutes.
+    options.Lockout.AllowedForNewUsers = true;
+    options.Lockout.MaxFailedAccessAttempts = 5;
+    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+
+    options.User.RequireUniqueEmail = true;
 })
 .AddEntityFrameworkStores<AppDbContext>()
-.AddDefaultTokenProviders();
+.AddDefaultTokenProviders()
+.AddPasswordValidator<LetterAndDigitPasswordValidator>();
 
 // 4. Bind JwtSettings
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection(JwtSettings.SectionName));
@@ -96,12 +108,21 @@ builder.Services.AddAuthentication(options =>
         ValidateIssuerSigningKey = true,
         ValidIssuer = jwtSettings["Issuer"],
         ValidAudience = jwtSettings["Audience"],
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey))
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)),
+        // Access tokens live 15 minutes; the default 5-minute grace period is too generous.
+        ClockSkew = TimeSpan.FromSeconds(30)
     };
 });
 
-// 6. Register JwtService
+// 6. Register JwtService and the refresh-token store
 builder.Services.AddScoped<IJwtService, JwtService>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<RefreshTokenService>();
+builder.Services.AddHostedService<RefreshTokenCleanup>();
+
+// 7. Abuse protection: per-IP limits on sign-in, per-customer limits on orders.
+builder.Services.AddShopRateLimits();
+builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 1024 * 1024); // JSON only: 1 MB is plenty
 
 var app = builder.Build();
 
@@ -111,7 +132,12 @@ using (var scope = app.Services.CreateScope())
     var services = scope.ServiceProvider;
     var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
     var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
-    await Sweets.Infrastructure.Persistence.DbSeeder.SeedAsync(userManager, roleManager);
+    // The first admin's password comes from configuration (user-secrets / Seed__AdminPassword).
+    // Development falls back to the documented default; production refuses to invent one.
+    var adminPassword = builder.Configuration["Seed:AdminPassword"];
+    if (string.IsNullOrWhiteSpace(adminPassword) && app.Environment.IsDevelopment())
+        adminPassword = "Admin123!";
+    await Sweets.Infrastructure.Persistence.DbSeeder.SeedAsync(userManager, roleManager, adminPassword);
 }
 
 // Domain entities guard their invariants with ArgumentException; surface those as 400s.
@@ -134,9 +160,15 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+else
+{
+    app.UseHsts();
+}
 
+app.UseSecurityHeaders();
 app.UseHttpsRedirection();
 app.UseCors("AllowAngular");
+app.UseRateLimiter();
 
 // 7. Authentication & Authorization Middleware
 app.UseAuthentication();

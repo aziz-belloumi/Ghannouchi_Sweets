@@ -21,6 +21,9 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
         // The atelier's planning is by requested date.
         builder.HasIndex(o => o.RequestedDate);
         builder.HasIndex(o => o.UserId);
+
+        builder.HasMany(o => o.History).WithOne().HasForeignKey(c => c.OrderId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(o => o.History).AutoInclude(false);
     }
 }
 
@@ -31,5 +34,19 @@ public class OrderItemConfiguration : IEntityTypeConfiguration<OrderItem>
         builder.Property(i => i.UnitPrice).HasPrecision(10, 3);
         builder.Property(i => i.SweetNameFr).IsRequired().HasMaxLength(200);
         builder.Property(i => i.SweetNameAr).IsRequired().HasMaxLength(200);
+    }
+}
+
+public class OrderStatusChangeConfiguration : IEntityTypeConfiguration<OrderStatusChange>
+{
+    public void Configure(EntityTypeBuilder<OrderStatusChange> builder)
+    {
+        builder.ToTable("OrderStatusChanges");
+        // Ids are made in code when the change happens; without this EF would treat a new
+        // history row added to a loaded order as an existing row to update.
+        builder.Property(c => c.Id).ValueGeneratedNever();
+        builder.Property(c => c.ChangedBy).HasMaxLength(450);
+        builder.Property(c => c.ChangedByName).HasMaxLength(200);
+        builder.HasIndex(c => c.OrderId);
     }
 }

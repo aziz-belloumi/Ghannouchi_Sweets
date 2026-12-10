@@ -20,34 +20,5 @@ public class BoxesController(AppDbContext dbContext) : ControllerBase
         return Ok(boxes);
     }
 
-    [HttpPost]
-    [Authorize(Roles = "Admin")]
-    public async Task<IActionResult> CreateBox([FromBody] CreateBoxDto request)
-    {
-        // Note: If your Box constructor has a different signature, 
-        // you might need to adjust the arguments here.
-        var box = new Box(
-            request.NameAr,
-            request.NameFr,
-            request.Capacity,
-            BoxPriceMode.Fixed, // Assuming enum is in Sweets.Domain.Entities
-            request.FixedPrice,
-            request.ImageUrl,
-            request.SortOrder);
-
-        dbContext.Boxes.Add(box);
-        await dbContext.SaveChangesAsync();
-
-        return Ok(box);
-    }
-}
-
-public class CreateBoxDto
-{
-    public string NameAr { get; set; } = string.Empty;
-    public string NameFr { get; set; } = string.Empty;
-    public int Capacity { get; set; }
-    public decimal FixedPrice { get; set; }
-    public string? ImageUrl { get; set; }
-    public int SortOrder { get; set; }
+    // Catalog changes go through the admin API (api/admin/catalog), which validates them.
 }

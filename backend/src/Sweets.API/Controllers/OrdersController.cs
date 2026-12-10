@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Sweets.API.Common;
 using Sweets.Application.Catalog;
@@ -18,6 +19,7 @@ namespace Sweets.API.Controllers;
 public class OrdersController(AppDbContext dbContext) : ControllerBase
 {
     [HttpPost("custom-box")]
+    [EnableRateLimiting(RateLimits.Orders)]
     public async Task<ActionResult<PlacedOrderDto>> CreateCustomBox([FromBody] CreateCustomBoxRequest request, CancellationToken ct)
     {
         if (!TryGetUserId(out var userId))
@@ -120,6 +122,7 @@ public class OrdersController(AppDbContext dbContext) : ControllerBase
 
     /// <summary>Customers can cancel while the order is still pending; after that, they call the atelier.</summary>
     [HttpPost("{id:guid}/cancel")]
+    [EnableRateLimiting(RateLimits.Orders)]
     public async Task<ActionResult<MyOrderDetailDto>> Cancel(Guid id, CancellationToken ct)
     {
         if (!TryGetUserId(out var userId))
@@ -129,7 +132,7 @@ public class OrdersController(AppDbContext dbContext) : ControllerBase
         if (order is null)
             return NotFound();
 
-        var result = order.CancelByCustomer();
+        var result = order.CancelByCustomer(User.FindFirstValue("fullName"));
         if (!result.IsSuccess)
             return Conflict(new { Error = result.ErrorMessage, Code = result.ErrorCode });
 
@@ -143,7 +146,8 @@ public class OrdersController(AppDbContext dbContext) : ControllerBase
     /// <summary>Another customer's order is reported as missing, never as forbidden.</summary>
     private Task<Order?> FindOwnOrderAsync(Guid id, Guid userId, CancellationToken ct, bool tracking = false)
     {
-        var query = dbContext.Orders.Include(o => o.Items).Where(o => o.Id == id && o.UserId == userId);
+        var query = dbContext.Orders.Include(o => o.Items).Include(o => o.History)
+            .Where(o => o.Id == id && o.UserId == userId);
         return (tracking ? query : query.AsNoTracking()).FirstOrDefaultAsync(ct);
     }
 
@@ -179,6 +183,10 @@ public class OrdersController(AppDbContext dbContext) : ControllerBase
             order.Notes,
             order.Items
                 .Select(i => new MyOrderItemDto(i.SweetId, i.SweetNameFr, i.SweetNameAr, i.Quantity, i.UnitPrice))
+                .ToList(),
+            order.History
+                .OrderBy(h => h.ChangedAt)
+                .Select(h => new MyStatusStepDto(h.ToStatus.ToString(), h.ChangedAt))
                 .ToList());
     }
 }
