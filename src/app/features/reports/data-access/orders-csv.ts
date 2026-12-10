@@ -1,6 +1,6 @@
 import { OrderSummary } from '../../../core/models/api.models';
 
-const HEADERS = ['Reference', 'Date', 'Time', 'Customer', 'Email', 'Box', 'Pieces', 'Status', 'Total (DT)'];
+const HEADERS = ['Reference', 'Date', 'Time', 'Customer', 'Email', 'For date', 'Handover', 'Slot', 'Box', 'Pieces', 'Status', 'Total (DT)'];
 
 /**
  * Orders as a CSV file that opens cleanly in Excel with French/Tunisian settings:
@@ -15,6 +15,9 @@ export function ordersToCsv(orders: OrderSummary[]): string {
       `${pad(created.getHours())}:${pad(created.getMinutes())}`,
       o.customerName,
       o.customerEmail,
+      o.requestedDate ?? '',
+      o.method ?? '',
+      o.slot ?? '',
       o.boxNameFr,
       String(o.pieceCount),
       o.status,

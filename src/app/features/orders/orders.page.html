@@ -63,6 +63,7 @@
             <tr>
               <th>Order</th>
               <th>Customer</th>
+              <th>For</th>
               <th class="hide-md">Coffret</th>
               <th>Status</th>
               <th class="t-right">Total</th>
@@ -84,6 +85,17 @@
                 <td>
                   {{ order.customerName }}
                   <span class="t-sub">{{ order.customerEmail }}</span>
+                </td>
+                <td>
+                  @if (order.requestedDate) {
+                    <span class="handover">
+                      <mat-icon [attr.aria-label]="order.method">{{ order.method === 'Delivery' ? 'local_shipping' : 'storefront' }}</mat-icon>
+                      {{ order.requestedDate | date: 'EEE d MMM' }}
+                    </span>
+                    <span class="t-sub">{{ order.method }}{{ order.slot ? ' · ' + order.slot : '' }}</span>
+                  } @else {
+                    <span class="t-sub">—</span>
+                  }
                 </td>
                 <td class="hide-md">
                   {{ order.boxNameFr }}

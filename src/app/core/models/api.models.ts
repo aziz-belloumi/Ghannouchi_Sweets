@@ -27,7 +27,27 @@ export interface OrderSummary {
   customerEmail: string;
   boxNameFr: string;
   pieceCount: number;
+  method: FulfillmentMethod | null;
+  /** yyyy-mm-dd, the day the customer wants the coffret. Empty on orders placed before checkout existed. */
+  requestedDate: string | null;
+  slot: DeliverySlot | null;
 }
+
+export type FulfillmentMethod = 'Pickup' | 'Delivery';
+export type DeliverySlot = 'Morning' | 'Afternoon' | 'Evening';
+export type BoxFinish = 'Ivory' | 'Ebony' | 'Pistachio';
+
+export const SLOT_LABELS: Record<DeliverySlot, string> = {
+  Morning: 'Morning · 9:00–12:00',
+  Afternoon: 'Afternoon · 12:00–17:00',
+  Evening: 'Evening · 17:00–20:00'
+};
+
+export const FINISH_LABELS: Record<BoxFinish, string> = {
+  Ivory: 'Ivory & Gold',
+  Ebony: 'Ebony & Gold',
+  Pistachio: 'Pistachio Sage'
+};
 
 export interface OrderItem {
   sweetId: string;
@@ -52,6 +72,15 @@ export interface OrderDetail {
   boxNameFr: string;
   boxCapacity: number;
   items: OrderItem[];
+  method: FulfillmentMethod | null;
+  requestedDate: string | null;
+  slot: DeliverySlot | null;
+  phone: string | null;
+  address: string | null;
+  city: string | null;
+  finish: BoxFinish | null;
+  giftMessage: string | null;
+  notes: string | null;
 }
 
 export interface PagedResult<T> {

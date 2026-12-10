@@ -55,6 +55,69 @@
         </div>
       </section>
 
+      <!-- Handover -->
+      <section class="block">
+        <h3 class="block__title">Handover</h3>
+        @if (order.method && order.requestedDate) {
+          <dl class="facts">
+            <div>
+              <dt><mat-icon>{{ order.method === 'Delivery' ? 'local_shipping' : 'storefront' }}</mat-icon></dt>
+              <dd>
+                <strong>{{ order.method === 'Delivery' ? 'Delivery' : 'Pickup at the atelier' }}</strong>
+                <span>{{ order.requestedDate | date: 'EEEE d MMMM y' }}{{ order.slot ? ' · ' + slotLabels[order.slot] : '' }}</span>
+              </dd>
+            </div>
+            @if (order.address) {
+              <div>
+                <dt><mat-icon>home</mat-icon></dt>
+                <dd>
+                  <strong>Address</strong>
+                  <span>{{ order.address }}, {{ order.city }}</span>
+                </dd>
+              </div>
+            }
+            @if (order.phone) {
+              <div>
+                <dt><mat-icon>call</mat-icon></dt>
+                <dd>
+                  <strong>Phone</strong>
+                  <a class="num" [href]="'tel:' + order.phone">{{ order.phone }}</a>
+                </dd>
+              </div>
+            }
+            @if (order.finish) {
+              <div>
+                <dt><mat-icon>palette</mat-icon></dt>
+                <dd>
+                  <strong>Finish</strong>
+                  <span>{{ finishLabels[order.finish] }}</span>
+                </dd>
+              </div>
+            }
+            @if (order.giftMessage) {
+              <div>
+                <dt><mat-icon>card_giftcard</mat-icon></dt>
+                <dd>
+                  <strong>Gift card</strong>
+                  <span class="quote">“{{ order.giftMessage }}”</span>
+                </dd>
+              </div>
+            }
+            @if (order.notes) {
+              <div>
+                <dt><mat-icon>sticky_note_2</mat-icon></dt>
+                <dd>
+                  <strong>Customer notes</strong>
+                  <span>{{ order.notes }}</span>
+                </dd>
+              </div>
+            }
+          </dl>
+        } @else {
+          <p class="muted">Placed before checkout details were collected.</p>
+        }
+      </section>
+
       <!-- Contents -->
       <section class="block">
         <h3 class="block__title">

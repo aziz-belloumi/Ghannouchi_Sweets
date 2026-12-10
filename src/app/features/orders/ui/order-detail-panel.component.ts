@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { OrderDetail, OrderStatus } from '../../../core/models/api.models';
+import { FINISH_LABELS, OrderDetail, OrderStatus, SLOT_LABELS } from '../../../core/models/api.models';
 import { TndPipe } from '../../../shared/pipes/tnd.pipe';
 import { ORDER_FLOW, ORDER_STATUS_META } from '../../../shared/ui/order-status';
 import { EmptyStateComponent, LoadingComponent } from '../../../shared/ui/state-views.component';
@@ -35,6 +35,8 @@ export class OrderDetailPanelComponent {
 
   readonly meta = ORDER_STATUS_META;
   readonly flow = ORDER_FLOW;
+  readonly slotLabels = SLOT_LABELS;
+  readonly finishLabels = FINISH_LABELS;
 
   /** Forward move offered as the primary action (cancellation is offered separately). */
   readonly nextStatus = computed(

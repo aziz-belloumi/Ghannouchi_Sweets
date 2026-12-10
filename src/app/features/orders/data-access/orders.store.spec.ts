@@ -15,7 +15,10 @@ const summary = (id: string, status: OrderSummary['status'] = 'Pending'): OrderS
   customerName: 'Amira',
   customerEmail: 'amira@example.com',
   boxNameFr: 'Coffret Royal',
-  pieceCount: 30
+  pieceCount: 30,
+  method: 'Pickup',
+  requestedDate: '2026-12-12',
+  slot: 'Morning'
 });
 
 const detail = (id: string, status: OrderDetail['status']): OrderDetail => ({
@@ -25,7 +28,13 @@ const detail = (id: string, status: OrderDetail['status']): OrderDetail => ({
   customerId: 'c1',
   boxId: 'b1',
   boxCapacity: 30,
-  items: []
+  items: [],
+  phone: '+21698765432',
+  address: null,
+  city: null,
+  finish: 'Ivory',
+  giftMessage: null,
+  notes: null
 });
 
 describe('OrdersStore', () => {
