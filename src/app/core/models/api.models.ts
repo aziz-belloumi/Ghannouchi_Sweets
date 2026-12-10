@@ -81,6 +81,15 @@ export interface OrderDetail {
   finish: BoxFinish | null;
   giftMessage: string | null;
   notes: string | null;
+  /** Oldest first. `by` is "Customer" for the buyer, the admin's name otherwise, null when unknown. */
+  history: StatusChange[];
+}
+
+export interface StatusChange {
+  from: OrderStatus | null;
+  to: OrderStatus;
+  at: string;
+  by: string | null;
 }
 
 export interface PagedResult<T> {
@@ -165,6 +174,10 @@ export interface Dashboard {
   statusBreakdown: { status: OrderStatus; count: number }[];
   topSweets: { sweetId: string; nameFr: string; quantity: number }[];
   recentOrders: OrderSummary[];
+  /** Open orders whose requested date is today (shop time). */
+  dueToday: number;
+  /** Open orders to hand over in the next 7 days, soonest first. */
+  upcoming: OrderSummary[];
 }
 
 // ---------- Sales report ----------

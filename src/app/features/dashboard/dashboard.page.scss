@@ -81,6 +81,30 @@
   gap: 1.25rem;
 }
 
+.upcoming {
+  grid-column: 1 / -1;
+  overflow: hidden;
+
+  .data-table td {
+    padding-top: 0.7rem;
+    padding-bottom: 0.7rem;
+  }
+}
+
+.handover {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+
+  .mat-icon {
+    font-size: 17px;
+    width: 17px;
+    height: 17px;
+    color: var(--gs-gold-deep);
+  }
+}
+
 .recent {
   overflow: hidden;
 

@@ -8,6 +8,7 @@ import { PageHeaderComponent } from '../../shared/ui/page-header.component';
 import { EmptyStateComponent, LoadingComponent } from '../../shared/ui/state-views.component';
 import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
 import { DashboardStore } from './data-access/dashboard.store';
+import { SLOT_LABELS } from '../../core/models/api.models';
 import { RevenueChartComponent } from '../../shared/charts/revenue-chart.component';
 
 @Component({
@@ -30,6 +31,7 @@ import { RevenueChartComponent } from '../../shared/charts/revenue-chart.compone
 })
 export class DashboardPage {
   readonly store = inject(DashboardStore);
+  readonly slotLabels = SLOT_LABELS;
   private readonly auth = inject(AuthStore);
 
   readonly greeting = computed(() => {

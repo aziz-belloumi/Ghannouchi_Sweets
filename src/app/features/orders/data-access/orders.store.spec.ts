@@ -34,7 +34,8 @@ const detail = (id: string, status: OrderDetail['status']): OrderDetail => ({
   city: null,
   finish: 'Ivory',
   giftMessage: null,
-  notes: null
+  notes: null,
+  history: []
 });
 
 describe('OrdersStore', () => {

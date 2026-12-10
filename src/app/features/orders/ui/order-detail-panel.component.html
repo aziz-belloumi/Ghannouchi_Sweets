@@ -118,6 +118,26 @@
         }
       </section>
 
+      <!-- History -->
+      @if (order.history.length) {
+        <section class="block">
+          <h3 class="block__title">History</h3>
+          <ol class="history">
+            @for (change of order.history; track $index) {
+              <li>
+                <span class="history__dot" [class.is-cancel]="change.to === 'Cancelled'"></span>
+                <div>
+                  <strong>{{ change.from === null ? 'Placed' : meta[change.to].label }}</strong>
+                  <span class="history__meta">
+                    {{ change.at | date: 'd MMM y, HH:mm' }}{{ change.by ? ' · ' + change.by : '' }}
+                  </span>
+                </div>
+              </li>
+            }
+          </ol>
+        </section>
+      }
+
       <!-- Contents -->
       <section class="block">
         <h3 class="block__title">

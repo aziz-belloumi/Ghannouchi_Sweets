@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -37,10 +37,10 @@ import { BoxesStore } from '../data-access/catalog.stores';
 
           <mat-form-field>
             <mat-label>Capacity</mat-label>
-            <input matInput type="number" min="1" formControlName="capacity" />
+            <input matInput type="number" min="6" max="300" step="6" formControlName="capacity" />
             <span matTextSuffix>pieces</span>
-            <mat-hint>Customers fill exactly this many pieces</mat-hint>
-            <mat-error>Between 1 and 500</mat-error>
+            <mat-hint>A multiple of 6, so halves and thirds are whole</mat-hint>
+            <mat-error>A multiple of 6 between 6 and 300</mat-error>
           </mat-form-field>
           <mat-form-field>
             <mat-label>Display order</mat-label>
@@ -127,7 +127,7 @@ export class BoxFormDialog {
   readonly form = inject(NonNullableFormBuilder).group({
     nameFr: [this.box?.nameFr ?? '', [Validators.required, Validators.maxLength(200)]],
     nameAr: [this.box?.nameAr ?? '', [Validators.required, Validators.maxLength(200)]],
-    capacity: [this.box?.capacity ?? 30, [Validators.required, Validators.min(1), Validators.max(500)]],
+    capacity: [this.box?.capacity ?? 30, [Validators.required, Validators.min(6), Validators.max(300), multipleOfSix]],
     sortOrder: [this.box?.sortOrder ?? 0, Validators.min(0)],
     priceMode: [this.box?.priceMode ?? ('PerPiece' as BoxPriceMode)],
     fixedPrice: [this.box?.fixedPrice ?? 0],
@@ -171,4 +171,10 @@ export class BoxFormDialog {
       this.dialogRef.close(true);
     }
   }
+}
+
+/** Same rule as the API: every split (halves, thirds, one-third/two-thirds) must be whole. */
+export function multipleOfSix(control: AbstractControl): ValidationErrors | null {
+  const value = Number(control.value);
+  return Number.isInteger(value) && value % 6 === 0 ? null : { multipleOfSix: true };
 }

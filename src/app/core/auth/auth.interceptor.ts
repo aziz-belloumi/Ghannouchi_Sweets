@@ -3,7 +3,7 @@ import { inject } from '@angular/core';
 import { BehaviorSubject, catchError, filter, finalize, switchMap, take, throwError } from 'rxjs';
 import { AuthStore } from './auth.store';
 
-const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/refresh'];
+const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/refresh', '/auth/logout'];
 
 /** Shared between concurrent requests so only one refresh call is made. */
 let refreshInFlight = false;

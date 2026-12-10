@@ -13,6 +13,11 @@ export class AuthApi {
     return this.http.post<AuthResponse>(`${this.baseUrl}/login`, payload);
   }
 
+  /** Ends the session on the server; the refresh token can no longer be used. */
+  logout(refreshToken: string): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/logout`, { refreshToken });
+  }
+
   refresh(refreshToken: string): Observable<AuthResponse> {
     return this.http.post<AuthResponse>(`${this.baseUrl}/refresh`, { refreshToken });
   }

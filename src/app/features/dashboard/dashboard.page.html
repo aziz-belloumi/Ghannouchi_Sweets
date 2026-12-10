@@ -38,7 +38,7 @@
     <a class="kpi card kpi--link" routerLink="/orders">
       <span class="kpi__label">To handle</span>
       <strong class="kpi__value num">{{ d.openOrders }}</strong>
-      <span class="kpi__note">open orders <mat-icon>arrow_forward</mat-icon></span>
+      <span class="kpi__note">{{ d.dueToday }} due today <mat-icon>arrow_forward</mat-icon></span>
     </a>
     <a class="kpi card kpi--link" routerLink="/customers">
       <span class="kpi__label">Customers</span>
@@ -48,6 +48,43 @@
   </div>
 
   <div class="grid">
+    <!-- The atelier's plan for the coming week -->
+    <section class="card upcoming">
+      <header class="card__head">
+        <h2>Upcoming handovers</h2>
+        <span class="muted">Next 7 days · open orders</span>
+      </header>
+      @if (d.upcoming.length === 0) {
+        <adm-empty-state icon="event_available" title="Nothing due this week" message="Orders with a pickup or delivery date in the next 7 days will show up here." />
+      } @else {
+        <div class="table-wrap">
+          <table class="data-table">
+            <tbody>
+              @for (order of d.upcoming; track order.id) {
+                <tr class="is-clickable" [routerLink]="['/orders']" [queryParams]="{ order: order.id }">
+                  <td>
+                    <span class="t-strong">{{ order.requestedDate | date: 'EEE d MMM' }}</span>
+                    <span class="t-sub">{{ order.slot ? slotLabels[order.slot] : '' }}</span>
+                  </td>
+                  <td>
+                    <span class="handover">
+                      <mat-icon>{{ order.method === 'Delivery' ? 'local_shipping' : 'storefront' }}</mat-icon>
+                      {{ order.method === 'Delivery' ? 'Delivery' : 'Pickup' }}
+                    </span>
+                  </td>
+                  <td>
+                    {{ order.customerName }}
+                    <span class="t-sub">{{ order.reference }} · {{ order.boxNameFr }}</span>
+                  </td>
+                  <td><adm-status-badge [status]="order.status" /></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
     <!-- Revenue -->
     <section class="card revenue">
       <header class="card__head">

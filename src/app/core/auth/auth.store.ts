@@ -96,6 +96,10 @@ export const AuthStore = signalStore(
       },
 
       logout(): void {
+        const refreshToken = store.session()?.refreshToken;
+        if (refreshToken) {
+          api.logout(refreshToken).subscribe({ error: () => undefined });
+        }
         endSession();
         void router.navigate(['/login']);
       },
