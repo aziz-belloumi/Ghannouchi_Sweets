@@ -1,35 +1,24 @@
-import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
-import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { Component, DestroyRef, ElementRef, NgZone, effect, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { animate, style, transition, trigger } from '@angular/animations';
-import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { safeReturnUrl } from '../../core/guards/auth.guard';
 import { AuthService } from '../../core/services/auth.service';
+import { GoogleIdentityService } from '../../core/services/google-identity.service';
 import { apiErrorMessage } from '../../core/utils/api-error';
 import { I18nService } from '../../core/services/i18n.service';
 import { SiteFooterComponent } from '../../shared/components/site-footer.component';
 import { SiteHeaderComponent } from '../../shared/components/site-header.component';
 
+type GoogleState = 'loading' | 'ready' | 'unavailable' | 'notConfigured';
+
+/** Sign-in and sign-up page: one Google button, which creates the account on first use. */
 @Component({
   selector: 'app-auth',
   standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatButtonModule,
-    MatIconModule,
-    MatProgressSpinnerModule,
-    SiteHeaderComponent,
-    SiteFooterComponent
-  ],
+  imports: [MatIconModule, MatProgressSpinnerModule, SiteHeaderComponent, SiteFooterComponent],
   templateUrl: './auth.component.html',
   styleUrl: './auth.component.scss',
   animations: [
@@ -42,10 +31,11 @@ import { SiteHeaderComponent } from '../../shared/components/site-header.compone
   ]
 })
 export class AuthComponent {
-  private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
+  private readonly google = inject(GoogleIdentityService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly zone = inject(NgZone);
   readonly i18n = inject(I18nService);
 
   /** Signature compositions shown as miniature box diagrams. */
@@ -56,63 +46,50 @@ export class AuthComponent {
     { key: 'auth.ratioTrio', parts: [1, 1, 1] }
   ];
 
-  readonly mode = signal<'login' | 'register'>('login');
+  readonly state = signal<GoogleState>('loading');
   readonly isSubmitting = signal(false);
-  readonly hidePassword = signal(true);
   readonly errorMessage = signal<string | null>(null);
 
-  readonly loginForm = this.fb.nonNullable.group({
-    email: ['', [Validators.required, Validators.email]],
-    // No length rule here: accounts created under the old 6-character rule must still sign in.
-    password: ['', [Validators.required]]
-  });
+  private readonly buttonHost = viewChild.required<ElementRef<HTMLElement>>('googleButton');
+  private readonly clientId = signal<string | null>(null);
+  private destroyed = false;
 
-  readonly registerForm = this.fb.nonNullable.group({
-    fullName: ['', [Validators.required, Validators.minLength(2)]],
-    email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(128), lettersAndDigits]]
-  });
+  constructor() {
+    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
 
-  setMode(nextMode: 'login' | 'register'): void {
-    this.mode.set(nextMode);
-    this.errorMessage.set(null);
-  }
-
-  togglePasswordVisibility(): void {
-    this.hidePassword.update((v) => !v);
-  }
-
-  submitLogin(): void {
-    if (this.loginForm.invalid) {
-      this.loginForm.markAllAsTouched();
-      return;
-    }
-
-    this.isSubmitting.set(true);
-    this.errorMessage.set(null);
-
-    this.authService.login(this.loginForm.getRawValue()).subscribe({
-      next: () => {
-        this.isSubmitting.set(false);
-        this.continue();
+    this.authService.googleConfig().subscribe({
+      next: ({ clientId }) => {
+        if (clientId) {
+          this.clientId.set(clientId);
+        } else {
+          this.state.set('notConfigured');
+        }
       },
       error: (err) => {
-        this.isSubmitting.set(false);
+        this.state.set('unavailable');
         this.errorMessage.set(this.extractErrorMessage(err));
       }
     });
+
+    // Draw (and redraw on language change) Google's button once the client id is known.
+    effect(() => {
+      const clientId = this.clientId();
+      const locale = this.i18n.lang();
+      const host = this.buttonHost().nativeElement;
+      if (!clientId) {
+        return;
+      }
+      this.google
+        .renderButton(host, clientId, locale, (credential) => this.zone.run(() => this.signIn(credential)))
+        .then(() => !this.destroyed && this.state.set('ready'))
+        .catch(() => !this.destroyed && this.state.set('unavailable'));
+    });
   }
 
-  submitRegister(): void {
-    if (this.registerForm.invalid) {
-      this.registerForm.markAllAsTouched();
-      return;
-    }
-
+  private signIn(credential: string): void {
     this.isSubmitting.set(true);
     this.errorMessage.set(null);
-
-    this.authService.register(this.registerForm.getRawValue()).subscribe({
+    this.authService.signInWithGoogle(credential).subscribe({
       next: () => {
         this.isSubmitting.set(false);
         this.continue();
@@ -134,20 +111,6 @@ export class AuthComponent {
       if (translated) {
         return translated;
       }
-      if (typeof err.error === 'string' && err.error.trim().length > 0) {
-        return err.error;
-      }
-      if (Array.isArray(err.error)) {
-        const descriptions = err.error
-          .map((e: { description?: string }) => e?.description)
-          .filter(Boolean);
-        if (descriptions.length > 0) {
-          return descriptions.join(' ');
-        }
-      }
-      if (err.error && typeof err.error === 'object' && 'message' in err.error) {
-        return String((err.error as { message: string }).message);
-      }
     }
     return this.i18n.t('auth.authFailed');
   }
@@ -156,13 +119,4 @@ export class AuthComponent {
   private continue(): void {
     void this.router.navigateByUrl(safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl')));
   }
-}
-
-/** Same rule as the API: at least one letter and one digit. */
-export function lettersAndDigits(control: AbstractControl<string>): ValidationErrors | null {
-  const value = control.value ?? '';
-  if (!value) {
-    return null;
-  }
-  return /\p{L}/u.test(value) && /\d/.test(value) ? null : { passwordStrength: true };
 }

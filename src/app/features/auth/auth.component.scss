@@ -134,46 +134,6 @@
   padding: clamp(2rem, 5vw, 3.75rem);
 }
 
-.mode-switcher {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  border-bottom: 1px solid var(--gs-line);
-}
-
-.mode-btn {
-  padding: 0.9rem 0.5rem;
-  border: none;
-  background: transparent;
-  font-family: var(--gs-font-sans);
-  font-size: 0.78rem;
-  font-weight: 500;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--gs-muted);
-  cursor: pointer;
-  transition: color 200ms ease;
-
-  &:hover,
-  &--active {
-    color: var(--gs-ink);
-  }
-}
-
-.mode-indicator {
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-  width: 50%;
-  height: 2px;
-  background: var(--gs-ink);
-  transition: transform 320ms var(--gs-ease);
-
-  &--right {
-    transform: translateX(100%);
-  }
-}
-
 .error-banner {
   display: flex;
   align-items: flex-start;
@@ -214,10 +174,6 @@
   }
 }
 
-.gs-btn {
-  margin-top: 0.75rem;
-}
-
 .switch-hint {
   margin-top: 1.1rem;
   text-align: center;
@@ -225,22 +181,56 @@
   color: var(--gs-muted);
 }
 
-.link-btn {
-  border: none;
-  background: none;
-  padding: 0;
-  margin-left: 0.25rem;
-  font: inherit;
-  font-weight: 500;
-  color: var(--gs-ink);
-  text-decoration: underline;
-  text-decoration-color: var(--gs-gold);
-  text-underline-offset: 4px;
-  cursor: pointer;
+.auth-card {
+  justify-content: center;
+}
 
-  &:hover {
-    color: var(--gs-gold-deep);
+.google-slot {
+  display: grid;
+  place-items: center;
+  min-height: 64px;
+  margin-top: 0.5rem;
+  padding: 1.25rem 1rem;
+  border: 1px solid var(--gs-line);
+  border-radius: 18px;
+  background: var(--gs-cream, #fbf8f3);
+}
+
+.google-button {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  max-width: 400px;
+  min-height: 44px;
+
+  &[hidden] {
+    display: none;
   }
+}
+
+.google-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.9rem;
+  color: var(--gs-ink-soft);
+
+  &--warn {
+    align-items: flex-start;
+    color: var(--gs-rose);
+    text-align: left;
+
+    .mat-icon {
+      flex: none;
+      font-size: 20px;
+      width: 20px;
+      height: 20px;
+    }
+  }
+}
+
+.switch-hint {
+  line-height: 1.55;
 }
 
 /* ---------- Responsive ---------- */

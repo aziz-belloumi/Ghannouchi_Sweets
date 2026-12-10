@@ -1,12 +1,10 @@
-export interface LoginRequest {
-  email: string;
-  password: string;
+/** The ID token ("credential") Google Identity Services hands back after the user picks an account. */
+export interface GoogleSignInRequest {
+  credential: string;
 }
 
-export interface RegisterRequest {
-  fullName: string;
-  email: string;
-  password: string;
+export interface GoogleConfig {
+  clientId: string | null;
 }
 
 export interface RefreshRequest {

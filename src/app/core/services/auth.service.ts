@@ -3,12 +3,8 @@ import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import {
-  AuthResponse,
-  AuthUser,
-  LoginRequest,
-  RegisterRequest
-} from '../models/auth.models';
+import { AuthResponse, AuthUser, GoogleConfig } from '../models/auth.models';
+import { GoogleIdentityService } from './google-identity.service';
 
 const ACCESS_TOKEN_KEY = 'gs_access_token';
 const REFRESH_TOKEN_KEY = 'gs_refresh_token';
@@ -20,6 +16,7 @@ const USER_KEY = 'gs_user';
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+  private readonly google = inject(GoogleIdentityService);
   private readonly apiUrl = `${environment.apiUrl}/auth`;
 
   private readonly _accessToken = signal<string | null>(this.readStorage(ACCESS_TOKEN_KEY));
@@ -31,15 +28,15 @@ export class AuthService {
   readonly currentUser = this._currentUser.asReadonly();
   readonly isAuthenticated = computed(() => Boolean(this._accessToken()));
 
-  login(payload: LoginRequest): Observable<AuthResponse> {
-    return this.http
-      .post<AuthResponse>(`${this.apiUrl}/login`, payload)
-      .pipe(tap((res) => this.persistSession(res)));
+  /** Public Google client id from the API (null when the server has none configured). */
+  googleConfig(): Observable<GoogleConfig> {
+    return this.http.get<GoogleConfig>(`${this.apiUrl}/google/config`);
   }
 
-  register(payload: RegisterRequest): Observable<AuthResponse> {
+  /** Signs in with a Google ID token; the API creates the account on first use. */
+  signInWithGoogle(credential: string): Observable<AuthResponse> {
     return this.http
-      .post<AuthResponse>(`${this.apiUrl}/register`, payload)
+      .post<AuthResponse>(`${this.apiUrl}/google`, { credential })
       .pipe(tap((res) => this.persistSession(res)));
   }
 
@@ -56,6 +53,7 @@ export class AuthService {
     if (refreshToken) {
       this.http.post(`${this.apiUrl}/logout`, { refreshToken }).subscribe({ error: () => undefined });
     }
+    this.google.forget();
     localStorage.removeItem(ACCESS_TOKEN_KEY);
     localStorage.removeItem(REFRESH_TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
