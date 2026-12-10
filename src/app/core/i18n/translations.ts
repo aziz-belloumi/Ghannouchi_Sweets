@@ -270,6 +270,8 @@ export const TRANSLATIONS = {
       GoogleEmailUnverified: 'Your Google e-mail address is not verified yet. Verify it with Google, then try again.',
       GoogleNotConfigured: 'Google sign-in is not set up on the server yet.',
       AccountCreationFailed: 'We could not open your account. Please try again.',
+      AdminUsePassword: 'This is a back-office account: sign in to the back office with its password.',
+      TooManyPendingOrders: 'You already have 5 orders waiting for confirmation. Please wait for the atelier to confirm them, or cancel one.',
       TooManyRequests: 'Too many attempts. Please wait a minute and try again.',
       SessionExpired: 'Your session has ended. Please sign in again.'
     }
@@ -546,6 +548,8 @@ export const TRANSLATIONS = {
       GoogleEmailUnverified: 'Votre e-mail Google n’est pas encore vérifié. Vérifiez-le auprès de Google puis réessayez.',
       GoogleNotConfigured: 'La connexion Google n’est pas encore configurée sur le serveur.',
       AccountCreationFailed: 'Nous n’avons pas pu ouvrir votre compte. Veuillez réessayer.',
+      AdminUsePassword: 'Ce compte est un compte d’administration : connectez-vous au back-office avec son mot de passe.',
+      TooManyPendingOrders: 'Vous avez déjà 5 commandes en attente de confirmation. Attendez que l’atelier les confirme, ou annulez-en une.',
       TooManyRequests: 'Trop de tentatives. Patientez une minute puis réessayez.',
       SessionExpired: 'Votre session a expiré. Veuillez vous reconnecter.'
     }
