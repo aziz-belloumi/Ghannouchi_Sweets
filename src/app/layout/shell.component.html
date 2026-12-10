@@ -1,0 +1,57 @@
+<div class="shell" [class.shell--menu-open]="menuOpen()">
+  <aside class="sidebar" aria-label="Main navigation">
+    <div class="sidebar__brand">
+      <img src="brand/logo-light.png" alt="Madame Ghannouchi" />
+      <span class="sidebar__tag">Back office</span>
+    </div>
+
+    <nav class="sidebar__nav">
+      @for (section of sections; track section.title) {
+        <div class="nav-section">
+          <span class="nav-section__title">{{ section.title }}</span>
+          @for (item of section.items; track item.link) {
+            <a class="nav-link" [routerLink]="item.link" routerLinkActive="is-active">
+              <mat-icon>{{ item.icon }}</mat-icon>
+              <span>{{ item.label }}</span>
+            </a>
+          }
+        </div>
+      }
+    </nav>
+
+    <a class="nav-link nav-link--external" [href]="storefrontUrl" target="_blank" rel="noopener">
+      <mat-icon>storefront</mat-icon>
+      <span>View storefront</span>
+      <mat-icon class="nav-link__ext">north_east</mat-icon>
+    </a>
+
+    @if (auth.user(); as user) {
+      <div class="sidebar__user">
+        <span class="avatar">{{ auth.initials() }}</span>
+        <span class="sidebar__user-meta">
+          <span class="sidebar__user-name">{{ user.fullName || 'Administrator' }}</span>
+          <span class="sidebar__user-email">{{ user.email }}</span>
+        </span>
+        <button type="button" class="icon-btn" (click)="auth.logout()" matTooltip="Sign out" aria-label="Sign out">
+          <mat-icon>logout</mat-icon>
+        </button>
+      </div>
+    }
+  </aside>
+
+  <button type="button" class="scrim" aria-label="Close menu" (click)="menuOpen.set(false)"></button>
+
+  <div class="main">
+    <header class="topbar">
+      <button type="button" class="icon-btn" (click)="menuOpen.set(true)" aria-label="Open menu">
+        <mat-icon>menu</mat-icon>
+      </button>
+      <img src="brand/logo-dark.png" alt="Madame Ghannouchi" class="topbar__logo" />
+      <span class="avatar avatar--light">{{ auth.initials() }}</span>
+    </header>
+
+    <main class="content">
+      <router-outlet />
+    </main>
+  </div>
+</div>

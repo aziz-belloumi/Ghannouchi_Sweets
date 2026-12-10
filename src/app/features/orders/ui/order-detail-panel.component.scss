@@ -1,0 +1,256 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.panel__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 1.25rem 1.25rem 1rem;
+  border-bottom: 1px solid var(--gs-line);
+
+  h2 {
+    font-size: 1.7rem;
+    margin-top: 0.1rem;
+  }
+}
+
+.panel__body {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+  padding: 1.25rem;
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.summary__date {
+  font-size: 0.84rem;
+  color: var(--gs-ink-soft);
+}
+
+.cancelled-note {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 12px;
+  background: var(--st-cancelled-bg);
+  color: var(--st-cancelled);
+  font-size: 0.86rem;
+}
+
+.timeline {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.72rem;
+    color: var(--gs-muted);
+    text-align: center;
+
+    &:not(:first-child)::before {
+      content: '';
+      position: absolute;
+      top: 10px;
+      right: 50%;
+      width: 100%;
+      height: 2px;
+      background: var(--gs-line);
+      z-index: 0;
+    }
+
+    &.is-done::before,
+    &.is-current::before {
+      background: var(--gs-ink);
+    }
+
+    &.is-done,
+    &.is-current {
+      color: var(--gs-ink);
+    }
+
+    &.is-current .timeline__label {
+      font-weight: 600;
+    }
+  }
+}
+
+.timeline__dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--gs-line-strong);
+  background: var(--gs-paper);
+
+  .mat-icon {
+    font-size: 14px;
+    width: 14px;
+    height: 14px;
+  }
+
+  .is-done & {
+    border-color: var(--gs-ink);
+    background: var(--gs-ink);
+    color: var(--gs-ivory);
+  }
+
+  .is-current & {
+    border-color: var(--gs-gold);
+    box-shadow: 0 0 0 4px rgba(176, 141, 87, 0.2);
+  }
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.block__title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 1.2rem;
+
+  span {
+    font-family: var(--gs-font-sans);
+    font-size: 0.78rem;
+    font-weight: 400;
+    color: var(--gs-muted);
+  }
+}
+
+.customer {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.customer__avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--gs-cream);
+  font-family: var(--gs-font-display);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.customer__name {
+  font-weight: 500;
+}
+
+.customer__email {
+  font-size: 0.84rem;
+  color: var(--gs-gold-deep);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--gs-line);
+  border-radius: 12px;
+
+  li {
+    display: grid;
+    grid-template-columns: 44px 1fr auto;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.7rem 0.9rem;
+
+    & + li {
+      border-top: 1px solid var(--gs-line);
+    }
+  }
+}
+
+.items__qty {
+  font-weight: 600;
+}
+
+.items__name {
+  display: flex;
+  flex-direction: column;
+
+  small {
+    font-size: 0.78rem;
+    color: var(--gs-muted);
+    text-align: left;
+  }
+}
+
+.items__price {
+  font-size: 0.86rem;
+  color: var(--gs-ink-soft);
+}
+
+.muted {
+  color: var(--gs-muted);
+  font-size: 0.88rem;
+}
+
+.total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-top: 0.5rem;
+
+  span {
+    font-size: 0.72rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--gs-muted);
+  }
+
+  strong {
+    font-family: var(--gs-font-display);
+    font-size: 1.6rem;
+  }
+}
+
+.panel__actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 1rem 1.25rem;
+  border-top: 1px solid var(--gs-line);
+  background: var(--gs-ivory);
+}

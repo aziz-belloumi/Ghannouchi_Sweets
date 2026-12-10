@@ -1,0 +1,55 @@
+/* Shared by the three catalog pages. */
+
+.catalog-card {
+  overflow: hidden;
+}
+
+.toolbar__end {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-left: auto;
+  font-size: 0.84rem;
+  color: var(--gs-ink-soft);
+}
+
+.name-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+
+  .t-sub[lang='ar'] {
+    text-align: left;
+  }
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 0.55rem;
+  border-radius: 999px;
+  background: var(--gs-cream);
+  font-size: 0.74rem;
+  color: var(--gs-ink-soft);
+  white-space: nowrap;
+}
+
+code {
+  font-size: 0.8rem;
+  color: var(--gs-ink-soft);
+}
+
+.status-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  color: var(--gs-ink-soft);
+}
+
+@media (max-width: 760px) {
+  .hide-sm {
+    display: none;
+  }
+}
