@@ -1,59 +1,41 @@
-# SweetsFrontend
+# Madame Ghannouchi — Storefront (`customer` branch)
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
+The customer website of Madame Ghannouchi, Pâtisserie Tunisienne: an Angular 22 app where customers
+create an account, pick a coffret, fill it with traditional sweets and place an order. Available in
+French, English and Arabic.
 
-## Development server
+## Branches of this repository
 
-To start a local development server, run:
+| Branch | Contents |
+| --- | --- |
+| `main` | Backend — ASP.NET Core 10 REST API (also the full project documentation) |
+| `admin` | The back office for the atelier team (port 4300) |
+| `customer` | This app — the storefront (port 4200) |
 
-```bash
-ng serve
+## Run it
+
+Start the API from the `main` branch first (`http://localhost:5046`), then:
+
+```powershell
+npm install
+npm start   # http://localhost:4200, /api is proxied to http://localhost:5046
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
+```powershell
+npm test          # unit tests (Vitest)
+npm run build     # production build in dist/
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+For production, set `apiUrl` in `src/environments/environment.ts` and add the storefront's address
+to the API's `Cors:AllowedOrigins`.
 
-```bash
-ng generate --help
+## Structure (`src/app/`)
+
+```
+core/       guards, interceptor, i18n (fr/en/ar), models, services, validators
+features/   auth (sign in / register) and box-builder (the coffret builder)
+shared/     site header and footer, language switcher, sweet artwork
 ```
 
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+The design follows the Madame Ghannouchi logo: charcoal ink on warm ivory, sand waves and a
+champagne-gold accent (tokens in `src/styles.scss`, assets in `public/brand/`).
