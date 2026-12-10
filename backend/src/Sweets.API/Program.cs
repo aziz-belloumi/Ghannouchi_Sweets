@@ -10,7 +10,9 @@ using System.Text;
 var builder = WebApplication.CreateBuilder(args);
 
 // 1. Add services to the container.
-builder.Services.AddControllers();
+// Enums travel as their names ("Delivery", "Morning") in requests and responses.
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 // Storefront (4200) and admin back office (4300) by default; override with Cors:AllowedOrigins.
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
     ?? ["http://localhost:4200", "http://localhost:4300"];
@@ -45,9 +47,18 @@ builder.Services.AddSwaggerGen(options =>
 });
 });
 
+// Secrets never live in appsettings*.json. In development they come from user-secrets
+// (backend/scripts/set-dev-secrets.ps1); in production from environment variables
+// (ConnectionStrings__DefaultConnection, Jwt__Secret).
+const string SecretsHelp =
+    "Run 'powershell -ExecutionPolicy Bypass -File backend/scripts/set-dev-secrets.ps1' for development, " +
+    "or set the ConnectionStrings__DefaultConnection and Jwt__Secret environment variables.";
+
 // 2. Database
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
+    throw new InvalidOperationException($"The database connection string is missing. {SecretsHelp}");
+builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
 
 // 3. Identity
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
@@ -66,7 +77,9 @@ builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection(JwtSett
 
 // 5. JWT Authentication
 var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName);
-var secretKey = jwtSettings["Secret"] ?? throw new InvalidOperationException("JWT Secret is missing");
+var secretKey = jwtSettings["Secret"];
+if (string.IsNullOrWhiteSpace(secretKey) || Encoding.UTF8.GetByteCount(secretKey) < 32)
+    throw new InvalidOperationException($"The JWT signing key (Jwt:Secret) is missing or shorter than 32 bytes. {SecretsHelp}");
 
 builder.Services.AddAuthentication(options =>
 {

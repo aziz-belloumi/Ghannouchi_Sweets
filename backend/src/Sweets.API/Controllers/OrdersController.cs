@@ -1,98 +1,184 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Sweets.Domain.Entities;
+using Sweets.API.Common;
 using Sweets.Application.Catalog;
 using Sweets.Domain.Boxes;
+using Sweets.Domain.Entities;
 using Sweets.Domain.Orders;
 using Sweets.Infrastructure.Persistence;
 using System.Security.Claims;
 
 namespace Sweets.API.Controllers;
 
+/// <summary>Placing and following orders, for the signed-in customer.</summary>
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
 public class OrdersController(AppDbContext dbContext) : ControllerBase
 {
     [HttpPost("custom-box")]
-    public async Task<IActionResult> CreateCustomBox([FromBody] CreateCustomBoxRequest request)
+    public async Task<ActionResult<PlacedOrderDto>> CreateCustomBox([FromBody] CreateCustomBoxRequest request, CancellationToken ct)
     {
-        // 1. The box must exist, be on sale, and match the capacity the client composed for
-        var box = await dbContext.Boxes.FirstOrDefaultAsync(b => b.Id == request.BoxId && b.IsActive);
+        if (!TryGetUserId(out var userId))
+            return Unauthorized();
+
+        // 1. How and when the coffret is handed over
+        var checkout = request.Checkout!.ToDetails();
+        var checkoutResult = checkout.Validate(ShopClock.Today);
+        if (!checkoutResult.IsSuccess)
+            return BadRequest(new { Error = checkoutResult.ErrorMessage, Code = checkoutResult.ErrorCode });
+
+        // 2. The box must exist, be on sale, and match the capacity the client composed for
+        var box = await dbContext.Boxes.FirstOrDefaultAsync(b => b.Id == request.BoxId && b.IsActive, ct);
         if (box == null)
-            return BadRequest(new { Error = "Box does not exist." });
+            return BadRequest(new { Error = "This coffret is no longer available.", Code = "BoxUnavailable" });
         if (box.Capacity != request.BoxCapacity)
-            return BadRequest(new { Error = "Box capacity does not match the selected box." });
+            return BadRequest(new { Error = "Box capacity does not match the selected box.", Code = "CapacityMismatch" });
 
-        // 2. Validate the box composition
-        var compositionItems = request.Items
-            .Select(i => new BoxCompositionItem(i.SweetId, i.Quantity))
-            .ToList();
-        var composition = new BoxComposition(request.BoxCapacity, compositionItems);
-
+        // 3. The composition follows the house ratios
+        var composition = new BoxComposition(
+            request.BoxCapacity,
+            request.Items.Select(i => new BoxCompositionItem(i.SweetId, i.Quantity)).ToList());
         var validationResult = BoxCompositionValidator.Validate(composition);
         if (!validationResult.IsSuccess)
-            return BadRequest(new { Error = validationResult.ErrorCode });
+            return BadRequest(new { Error = validationResult.ErrorMessage, Code = validationResult.ErrorCode });
 
-        // 3. Check that every sweet exists and is on sale
-        var sweetIds = request.Items.Select(i => i.SweetId).ToList();
-        // We use ToList() instead of ToListAsync() to bypass the .NET 10 compiler bug
-        var sweetPrices = dbContext.Sweets
+        // 4. Every sweet exists and is on sale (its category included)
+        var sweetIds = request.Items.Select(i => i.SweetId).Distinct().ToList();
+        // ToList() instead of ToListAsync(): works around a .NET 10 compiler issue.
+        var sweets = dbContext.Sweets
             .Where(s => sweetIds.Contains(s.Id) && s.IsActive)
-            .Select(s => new { s.Id, s.PricePerPiece })
+            .Join(dbContext.Categories.Where(c => c.IsActive), s => s.CategoryId, c => c.Id, (s, _) => s)
             .ToList()
-            .ToDictionary(s => s.Id, s => s.PricePerPiece);
+            .ToDictionary(s => s.Id);
+        if (sweets.Count != sweetIds.Count)
+            return BadRequest(new { Error = "One or more sweets are no longer available.", Code = "SweetUnavailable" });
 
-        if (sweetPrices.Count != sweetIds.Distinct().Count())
-            return BadRequest(new { Error = "One or more Sweet IDs do not exist." });
-
-        // 4. Get current user ID
-        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!Guid.TryParse(userIdStr, out var userId))
-            return Unauthorized();
-
-        // 5. Price: a fixed-price box costs its price; otherwise the sum of its pieces
+        // 5. Price: a fixed-price box costs its price; otherwise the sum of its pieces.
+        //    Prices and names are copied onto the order so later catalog changes never alter it.
+        var items = request.Items
+            .Select(i =>
+            {
+                var sweet = sweets[i.SweetId];
+                return new OrderItem(i.SweetId, i.Quantity, sweet.PricePerPiece, sweet.NameFr, sweet.NameAr);
+            })
+            .ToList();
         var totalPrice = box.PriceMode == BoxPriceMode.Fixed && box.FixedPrice is > 0
             ? box.FixedPrice.Value
-            : request.Items.Sum(i => sweetPrices[i.SweetId] * i.Quantity);
+            : items.Sum(i => i.LineTotal);
 
-        // 6. Create Order
-        var orderItems = request.Items
-            .Select(i => new OrderItem(i.SweetId, i.Quantity))
-            .ToList();
-
-        var order = new Order(userId, request.BoxId, totalPrice, orderItems);
-
+        var order = new Order(userId, box.Id, totalPrice, items, checkout);
         dbContext.Orders.Add(order);
-        await dbContext.SaveChangesAsync();
+        await dbContext.SaveChangesAsync(ct); // assigns the order number
 
-        return Ok(new { Message = "Custom box created successfully!", OrderId = order.Id });
+        return Ok(new PlacedOrderDto(order.Id, order.Reference));
     }
 
-    [HttpPost("fixed-box")]
-    public async Task<IActionResult> CreateFixedBox([FromBody] CreateFixedBoxRequest request)
+    /// <summary>The signed-in customer's orders, newest first.</summary>
+    [HttpGet("mine")]
+    public async Task<ActionResult<IReadOnlyList<MyOrderSummaryDto>>> Mine(CancellationToken ct)
     {
-        // 1. Find the box in the database
-        var box = await dbContext.Boxes.FindAsync(request.BoxId);
-        if (box == null)
-            return NotFound("Box not found.");
-
-        // 2. Get current user ID
-        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!Guid.TryParse(userIdStr, out var userId))
+        if (!TryGetUserId(out var userId))
             return Unauthorized();
 
-        // 3. Calculate Price (If the box has a fixed price, use it. Otherwise, calculate per piece)
-        // For now, let's assume fixed price:
-        var totalPrice = (box.FixedPrice ?? 0) * request.Quantity;
+        var orders = await dbContext.Orders
+            .AsNoTracking()
+            .Include(o => o.Items)
+            .Where(o => o.UserId == userId)
+            .OrderByDescending(o => o.CreatedAt)
+            .ToListAsync(ct);
+        var boxes = await LoadBoxesAsync(orders, ct);
 
-        // 4. Create the Order (No custom items, so the list is empty)
-        var order = new Order(userId, box.Id, totalPrice, new List<OrderItem>());
+        return Ok(orders.Select(o =>
+        {
+            var box = boxes.GetValueOrDefault(o.BoxId);
+            return new MyOrderSummaryDto(
+                o.Id,
+                o.Reference,
+                o.CreatedAt,
+                o.Status.ToString(),
+                o.TotalPrice,
+                box?.NameFr ?? string.Empty,
+                box?.NameAr ?? string.Empty,
+                o.Items.Sum(i => i.Quantity),
+                o.Method?.ToString(),
+                o.RequestedDate,
+                o.Slot?.ToString());
+        }).ToList());
+    }
 
-        dbContext.Orders.Add(order);
-        await dbContext.SaveChangesAsync();
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<MyOrderDetailDto>> Get(Guid id, CancellationToken ct)
+    {
+        if (!TryGetUserId(out var userId))
+            return Unauthorized();
 
-        return Ok(new { Message = "Fixed box ordered successfully!", OrderId = order.Id });
+        var order = await FindOwnOrderAsync(id, userId, ct);
+        return order is null ? NotFound() : Ok(await ToDetailAsync(order, ct));
+    }
+
+    /// <summary>Customers can cancel while the order is still pending; after that, they call the atelier.</summary>
+    [HttpPost("{id:guid}/cancel")]
+    public async Task<ActionResult<MyOrderDetailDto>> Cancel(Guid id, CancellationToken ct)
+    {
+        if (!TryGetUserId(out var userId))
+            return Unauthorized();
+
+        var order = await FindOwnOrderAsync(id, userId, ct, tracking: true);
+        if (order is null)
+            return NotFound();
+
+        var result = order.CancelByCustomer();
+        if (!result.IsSuccess)
+            return Conflict(new { Error = result.ErrorMessage, Code = result.ErrorCode });
+
+        await dbContext.SaveChangesAsync(ct);
+        return Ok(await ToDetailAsync(order, ct));
+    }
+
+    private bool TryGetUserId(out Guid userId) =>
+        Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out userId);
+
+    /// <summary>Another customer's order is reported as missing, never as forbidden.</summary>
+    private Task<Order?> FindOwnOrderAsync(Guid id, Guid userId, CancellationToken ct, bool tracking = false)
+    {
+        var query = dbContext.Orders.Include(o => o.Items).Where(o => o.Id == id && o.UserId == userId);
+        return (tracking ? query : query.AsNoTracking()).FirstOrDefaultAsync(ct);
+    }
+
+    private async Task<Dictionary<Guid, Box>> LoadBoxesAsync(IEnumerable<Order> orders, CancellationToken ct)
+    {
+        var boxIds = orders.Select(o => o.BoxId).Distinct().ToList();
+        return await dbContext.Boxes.AsNoTracking().Where(b => boxIds.Contains(b.Id)).ToDictionaryAsync(b => b.Id, ct);
+    }
+
+    private async Task<MyOrderDetailDto> ToDetailAsync(Order order, CancellationToken ct)
+    {
+        var box = (await LoadBoxesAsync([order], ct)).GetValueOrDefault(order.BoxId);
+
+        return new MyOrderDetailDto(
+            order.Id,
+            order.Reference,
+            order.CreatedAt,
+            order.UpdatedAt,
+            order.Status.ToString(),
+            order.CanBeCancelledByCustomer,
+            order.TotalPrice,
+            box?.NameFr ?? string.Empty,
+            box?.NameAr ?? string.Empty,
+            box?.Capacity ?? order.Items.Sum(i => i.Quantity),
+            order.Method?.ToString(),
+            order.RequestedDate,
+            order.Slot?.ToString(),
+            order.Phone,
+            order.Address,
+            order.City,
+            order.Finish?.ToString(),
+            order.GiftMessage,
+            order.Notes,
+            order.Items
+                .Select(i => new MyOrderItemDto(i.SweetId, i.SweetNameFr, i.SweetNameAr, i.Quantity, i.UnitPrice))
+                .ToList());
     }
 }

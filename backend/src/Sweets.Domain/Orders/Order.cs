@@ -14,6 +14,8 @@ public class Order
     };
 
     public Guid Id { get; private set; } = Guid.NewGuid();
+    /// <summary>Sequential order number, assigned by the database.</summary>
+    public int Number { get; private set; }
     public Guid UserId { get; private set; }
     public Guid BoxId { get; private set; }
     public decimal TotalPrice { get; private set; }
@@ -22,14 +24,58 @@ public class Order
     public DateTime? UpdatedAt { get; private set; }
     public List<OrderItem> Items { get; private set; } = new();
 
+    // Checkout details. Empty on orders placed before checkout existed.
+    public FulfillmentMethod? Method { get; private set; }
+    public DateOnly? RequestedDate { get; private set; }
+    public DeliverySlot? Slot { get; private set; }
+    public string? Phone { get; private set; }
+    public string? Address { get; private set; }
+    public string? City { get; private set; }
+    public BoxFinish? Finish { get; private set; }
+    public string? GiftMessage { get; private set; }
+    public string? Notes { get; private set; }
+
     private Order() { } // EF Core
 
-    public Order(Guid userId, Guid boxId, decimal totalPrice, List<OrderItem> items)
+    /// <param name="checkout">Already validated with <see cref="CheckoutDetails.Validate"/>.</param>
+    public Order(Guid userId, Guid boxId, decimal totalPrice, List<OrderItem> items, CheckoutDetails? checkout = null)
     {
         UserId = userId;
         BoxId = boxId;
         TotalPrice = totalPrice;
         Items = items;
+
+        if (checkout is not null)
+        {
+            Method = checkout.Method;
+            RequestedDate = checkout.RequestedDate;
+            Slot = checkout.Slot;
+            Phone = checkout.Phone;
+            Address = checkout.Address;
+            City = checkout.City;
+            Finish = checkout.Finish;
+            GiftMessage = checkout.GiftMessage;
+            Notes = checkout.Notes;
+        }
+    }
+
+    /// <summary>"MG-2026-0042". Orders saved before numbering keep a code derived from their id.</summary>
+    public string Reference => Number > 0
+        ? $"MG-{CreatedAt.Year}-{Number:D4}"
+        : "MG-" + Id.ToString("N")[..8].ToUpperInvariant();
+
+    /// <summary>Customers may cancel on their own only before the atelier has confirmed the order.</summary>
+    public bool CanBeCancelledByCustomer => Status == OrderStatus.Pending;
+
+    public Result CancelByCustomer()
+    {
+        if (!CanBeCancelledByCustomer)
+        {
+            return Result.Failure(
+                "NotCancellable",
+                "This order is already being prepared and can no longer be cancelled online. Please call the atelier.");
+        }
+        return ChangeStatus(OrderStatus.Cancelled);
     }
 
     public bool IsFinal => Status is OrderStatus.Delivered or OrderStatus.Cancelled;

@@ -56,9 +56,6 @@ public sealed class OrderProjector
             sweets.ToDictionary(s => s.Id));
     }
 
-    public static string ReferenceOf(Guid orderId) =>
-        "MG-" + orderId.ToString("N")[..8].ToUpperInvariant();
-
     public (string Name, string Email) CustomerOf(Order order) =>
         _customers.TryGetValue(order.UserId, out var c) ? c : ("Deleted customer", string.Empty);
 
@@ -70,14 +67,17 @@ public sealed class OrderProjector
 
         return new AdminOrderSummaryDto(
             order.Id,
-            ReferenceOf(order.Id),
+            order.Reference,
             order.CreatedAt,
             order.Status.ToString(),
             order.TotalPrice,
             name,
             email,
             box?.NameFr ?? "Unknown box",
-            pieces);
+            pieces,
+            order.Method?.ToString(),
+            order.RequestedDate,
+            order.Slot?.ToString());
     }
 
     public AdminOrderDetailDto ToDetail(Order order)
@@ -88,19 +88,20 @@ public sealed class OrderProjector
         var items = order.Items
             .Select(i =>
             {
+                // Saved at order time; older orders fall back to the sweet as it is today.
                 var sweet = _sweets.GetValueOrDefault(i.SweetId);
                 return new AdminOrderItemDto(
                     i.SweetId,
-                    sweet?.NameFr ?? "Unknown sweet",
-                    sweet?.NameAr ?? string.Empty,
+                    NameOr(i.SweetNameFr, sweet?.NameFr ?? "Unknown sweet"),
+                    NameOr(i.SweetNameAr, sweet?.NameAr ?? string.Empty),
                     i.Quantity,
-                    sweet?.PricePerPiece ?? 0);
+                    i.UnitPrice > 0 ? i.UnitPrice : sweet?.PricePerPiece ?? 0);
             })
             .ToList();
 
         return new AdminOrderDetailDto(
             order.Id,
-            ReferenceOf(order.Id),
+            order.Reference,
             order.CreatedAt,
             order.UpdatedAt,
             order.Status.ToString(),
@@ -112,6 +113,18 @@ public sealed class OrderProjector
             order.BoxId,
             box?.NameFr ?? "Unknown box",
             box?.Capacity ?? 0,
-            items);
+            items,
+            order.Method?.ToString(),
+            order.RequestedDate,
+            order.Slot?.ToString(),
+            order.Phone,
+            order.Address,
+            order.City,
+            order.Finish?.ToString(),
+            order.GiftMessage,
+            order.Notes);
     }
+
+    private static string NameOr(string saved, string fallback) =>
+        string.IsNullOrEmpty(saved) ? fallback : saved;
 }

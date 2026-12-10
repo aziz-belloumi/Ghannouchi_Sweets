@@ -114,7 +114,10 @@ public record AdminOrderSummaryDto(
     string CustomerName,
     string CustomerEmail,
     string BoxNameFr,
-    int PieceCount);
+    int PieceCount,
+    string? Method,
+    DateOnly? RequestedDate,
+    string? Slot);
 
 public record AdminOrderDetailDto(
     Guid Id,
@@ -130,7 +133,16 @@ public record AdminOrderDetailDto(
     Guid BoxId,
     string BoxNameFr,
     int BoxCapacity,
-    IReadOnlyList<AdminOrderItemDto> Items);
+    IReadOnlyList<AdminOrderItemDto> Items,
+    string? Method,
+    DateOnly? RequestedDate,
+    string? Slot,
+    string? Phone,
+    string? Address,
+    string? City,
+    string? Finish,
+    string? GiftMessage,
+    string? Notes);
 
 public record PagedResult<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);
 

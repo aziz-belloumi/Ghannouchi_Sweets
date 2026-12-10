@@ -15,7 +15,8 @@ public class SweetsController(AppDbContext dbContext) : ControllerBase
     public async Task<IActionResult> GetSweets()
     {
         var sweets = await dbContext.Sweets
-            .Where(s => s.IsActive)
+            // A hidden category hides its sweets too.
+            .Where(s => s.IsActive && dbContext.Categories.Any(c => c.Id == s.CategoryId && c.IsActive))
             .Select(s => new SweetDto(s.Id, s.NameAr, s.NameFr, s.PricePerPiece, s.ImageUrl, s.CategoryId))
             .ToListAsync();
 

@@ -15,7 +15,7 @@ public class BoxesController(AppDbContext dbContext) : ControllerBase
     {
         var boxes = await dbContext.Boxes
             .Where(b => b.IsActive)
-            .Select(b => new { b.Id, b.NameAr, b.NameFr, b.Capacity, b.FixedPrice })
+            .Select(b => new { b.Id, b.NameAr, b.NameFr, b.Capacity, b.FixedPrice, PriceMode = b.PriceMode.ToString() })
             .ToListAsync();
         return Ok(boxes);
     }

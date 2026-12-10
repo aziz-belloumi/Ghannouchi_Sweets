@@ -2,3 +2,6 @@
 # Local copies or leftovers of them must not be committed to main.
 /sweets-admin/
 /sweets-frontend/
+
+# Angular CLI cache
+/.angular/

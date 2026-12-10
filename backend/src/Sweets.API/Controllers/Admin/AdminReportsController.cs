@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sweets.API.Admin;
+using Sweets.API.Common;
 using Sweets.Application.Admin;
 using Sweets.Application.Admin.Reports;
 using Sweets.Domain.Orders;
@@ -16,9 +17,6 @@ public class AdminReportsController(AppDbContext dbContext) : ControllerBase
 {
     /// <summary>Three years is plenty for a sales report and keeps the query bounded.</summary>
     private const int MaxDays = 1096;
-
-    /// <summary>The atelier is in Tunisia; report days follow its calendar, not UTC.</summary>
-    private static readonly TimeZoneInfo ShopTimeZone = ResolveShopTimeZone();
 
     /// <summary>
     /// Totals for the orders placed between two dates (inclusive, shop time), compared with
@@ -41,7 +39,7 @@ public class AdminReportsController(AppDbContext dbContext) : ControllerBase
             return BadRequest(new { error = "Choose a period of three years or less." });
 
         var previous = period.Previous();
-        var calculator = new SalesReportCalculator(ShopTimeZone);
+        var calculator = new SalesReportCalculator(ShopClock.TimeZone);
         var (start, end) = calculator.UtcBounds(period);
         var (previousStart, _) = calculator.UtcBounds(previous);
 
@@ -117,17 +115,5 @@ public class AdminReportsController(AppDbContext dbContext) : ControllerBase
                 .ToList(),
             Orders: listed.Select(projector.ToSummary).ToList(),
             OrdersInPeriod: current.Count));
-    }
-
-    private static TimeZoneInfo ResolveShopTimeZone()
-    {
-        // IANA id works on Linux and on Windows with ICU; the Windows id is a fallback.
-        foreach (var id in new[] { "Africa/Tunis", "W. Central Africa Standard Time" })
-        {
-            if (TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone))
-                return zone;
-        }
-        // Tunisia is UTC+1 all year round.
-        return TimeZoneInfo.CreateCustomTimeZone("Africa/Tunis", TimeSpan.FromHours(1), "Tunis", "Tunis");
     }
 }

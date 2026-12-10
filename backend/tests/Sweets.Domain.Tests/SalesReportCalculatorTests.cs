@@ -15,7 +15,7 @@ public class SalesReportCalculatorTests
     private static Order NewOrder(decimal total, OrderStatus status = OrderStatus.Pending, Guid? userId = null)
     {
         var order = new Order(userId ?? Guid.NewGuid(), Guid.NewGuid(), total,
-            new List<OrderItem> { new(Guid.NewGuid(), 10) });
+            new List<OrderItem> { new(Guid.NewGuid(), 10, 2.5m, "Baklawa", "بقلاوة") });
         if (status == OrderStatus.Cancelled)
         {
             order.ChangeStatus(OrderStatus.Cancelled);

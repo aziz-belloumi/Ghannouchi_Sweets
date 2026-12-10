@@ -296,14 +296,16 @@ Create the development database:
 CREATE DATABASE sweets_dev;
 ```
 
-Then update the connection string in
-`backend/src/Sweets.API/appsettings.Development.json`:
+Then store the API's secrets with `dotnet user-secrets` (in your user profile, never in the
+repository). The script asks for your PostgreSQL password and generates a fresh JWT signing key:
 
-```json
-"ConnectionStrings": {
-  "DefaultConnection": "Host=localhost;Port=5432;Database=sweets_dev;Username=postgres;Password=your-password"
-}
+```powershell
+powershell -ExecutionPolicy Bypass -File backend\scripts\set-dev-secrets.ps1
 ```
+
+The API refuses to start without `ConnectionStrings:DefaultConnection` and a `Jwt:Secret` of at
+least 32 bytes. In production, set them as the environment variables
+`ConnectionStrings__DefaultConnection` and `Jwt__Secret`.
 
 ### 2. Backend
 
@@ -401,10 +403,12 @@ All routes are prefixed with `/api`. Authenticated routes expect `Authorization:
 | `POST` | `/categories` | `Admin` | Create a category |
 | `GET` | `/sweets` | anonymous | Active sweets |
 | `POST` | `/sweets` | `Admin` | Create a sweet (category must exist) |
-| `GET` | `/boxes` | anonymous | Active boxes (id, names, capacity, fixed price) |
+| `GET` | `/boxes` | anonymous | Active boxes (id, names, capacity, fixed price, price mode) |
 | `POST` | `/boxes` | `Admin` | Create a fixed-price box |
-| `POST` | `/orders/custom-box` | bearer | Validate a composition and create a custom-box order |
-| `POST` | `/orders/fixed-box` | bearer | Order a predefined box by `boxId` and `quantity` |
+| `POST` | `/orders/custom-box` | bearer | Validate the composition and checkout details (pickup or delivery, date from tomorrow up to 60 days, slot, phone, address for delivery, finish, gift message, notes) and create the order. Returns `{ orderId, reference }` |
+| `GET` | `/orders/mine` | bearer | The signed-in customer's orders, newest first |
+| `GET` | `/orders/{id}` | bearer | One of the customer's own orders (`404` for anyone else's) |
+| `POST` | `/orders/{id}/cancel` | bearer | Cancel an own order while it is still `Pending` (`409` afterwards) |
 | `GET` | `/admin/dashboard` | `Admin` | KPIs, 14-day revenue, status breakdown, best sellers, latest orders |
 | `GET` | `/admin/orders?status&search&page&pageSize` | `Admin` | Paged order list with customer and box names |
 | `GET` | `/admin/orders/{id}` | `Admin` | Order detail with items and the allowed next statuses |
@@ -500,17 +504,18 @@ The access token carries `sub`, `email`, `jti`, `fullName` and role claims; `Clo
 
 | Setting | Where | Notes |
 | --- | --- | --- |
-| `ConnectionStrings:DefaultConnection` | `appsettings.Development.json` | PostgreSQL connection |
-| `Jwt:Secret` / `Issuer` / `Audience` | `appsettings.json` | HMAC signing key — replace for real deployments |
+| `ConnectionStrings:DefaultConnection` | user-secrets / env `ConnectionStrings__DefaultConnection` | PostgreSQL connection (never committed) |
+| `Jwt:Secret` | user-secrets / env `Jwt__Secret` | HMAC signing key, at least 32 bytes (never committed) |
+| `Jwt:Issuer` / `Audience` | `appsettings.json` | Token issuer and audience |
 | `Jwt:AccessTokenMinutes` / `RefreshTokenDays` | `appsettings.json` | 15 / 7 |
 | `apiUrl` | `src/environments/environment.development.ts` | `/api` (uses the dev proxy) |
 | `apiUrl` | `src/environments/environment.ts` | `http://localhost:5046/api` (production build) |
 | Proxy target | `proxy.conf.json` | `http://localhost:5046` |
 | CORS origin | `Program.cs` | Only `http://localhost:4200` is allowed |
 
-> The JWT secret, admin password and database password are committed as development values.
-> Move them to environment variables or `dotnet user-secrets` before shipping, and update the CORS
-> policy and production `apiUrl` for the real host.
+> The database password and JWT signing key live outside the repository (see *Getting started*).
+> The seeded admin password is still a development value: change it before shipping, and update the
+> CORS policy and production `apiUrl` for the real host.
 
 ---
 
