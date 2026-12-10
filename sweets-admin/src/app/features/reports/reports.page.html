@@ -1,0 +1,245 @@
+<adm-page-header eyebrow="Overview" title="Sales report" subtitle="Add up the orders of any period and compare them with the period just before.">
+  <button type="button" class="btn" (click)="exportCsv()" [disabled]="!store.report()?.orders?.length">
+    <mat-icon>download</mat-icon>
+    Export CSV
+  </button>
+</adm-page-header>
+
+<section class="card period-card">
+  @if (store.isPending() && store.report()) {
+    <mat-progress-bar mode="indeterminate" class="period-card__progress" aria-label="Updating the report" />
+  }
+  <adm-period-picker
+    [range]="store.range()"
+    [preset]="store.preset()"
+    [basis]="store.basis()"
+    (rangeChange)="store.setRange($event)"
+    (presetChange)="store.setPreset($event)"
+    (basisChange)="store.setBasis($event)"
+  />
+</section>
+
+@if (store.error(); as error) {
+  <section class="card">
+    <adm-empty-state icon="cloud_off" tone="error" title="The report could not be calculated" [message]="error" actionLabel="Try again" (action)="store.load(store.query())" />
+  </section>
+} @else if (!store.report()) {
+  <adm-loading />
+} @else {
+  @let r = store.report()!;
+  @let t = r.totals;
+  @let deltas = store.deltas()!;
+
+  <div class="report" [class.is-refreshing]="store.isPending()">
+    <!-- The headline: what the period adds up to -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero__main">
+        <span class="hero__eyebrow" id="hero-title">{{ basisLabel(r.basis) }} · {{ periodLabel() }}</span>
+        <strong class="hero__value num">{{ t.revenue | tnd }}</strong>
+        <div class="hero__compare">
+          <adm-delta class="on-dark" [value]="deltas.revenue" emptyLabel="Nothing to compare" />
+          <span>
+            vs {{ describe(r.previousFrom, r.previousTo) }}
+            <span class="hero__previous num">({{ r.previousTotals.revenue | tnd: 'compact' }})</span>
+          </span>
+        </div>
+        <span class="hero__days">{{ store.days() }} {{ store.days() === 1 ? 'day' : 'days' }}</span>
+      </div>
+
+      <dl class="hero__stats">
+        <div class="stat">
+          <dt>Orders</dt>
+          <dd class="num">{{ t.orders }}</dd>
+          <adm-delta class="on-dark" [value]="deltas.orders" emptyLabel="" />
+        </div>
+        <div class="stat">
+          <dt>Average coffret</dt>
+          <dd class="num">{{ t.averageOrderValue | tnd: 'compact' }}</dd>
+          <adm-delta class="on-dark" [value]="deltas.averageOrderValue" emptyLabel="" />
+        </div>
+        <div class="stat">
+          <dt>Pieces</dt>
+          <dd class="num">{{ t.pieces }}</dd>
+          <adm-delta class="on-dark" [value]="deltas.pieces" emptyLabel="" />
+        </div>
+        <div class="stat">
+          <dt>Customers</dt>
+          <dd class="num">{{ t.customers }}</dd>
+          <adm-delta class="on-dark" [value]="deltas.customers" emptyLabel="" />
+        </div>
+      </dl>
+
+      @if (t.cancelledOrders > 0) {
+        <p class="hero__note">
+          <mat-icon>block</mat-icon>
+          {{ t.cancelledOrders }} cancelled {{ t.cancelledOrders === 1 ? 'order' : 'orders' }}
+          worth {{ t.cancelledValue | tnd }} not counted.
+        </p>
+      }
+    </section>
+
+    <div class="grid">
+      <!-- Revenue over time -->
+      <section class="card chart-card">
+        <header class="card__head">
+          <div>
+            <h2>Revenue per {{ chartUnit() }}</h2>
+            <span class="eyebrow">{{ periodLabel() }}</span>
+          </div>
+        </header>
+        <div class="card__body">
+          @if (hasSales()) {
+            <adm-revenue-chart [points]="r.series" [granularity]="r.granularity" [chartHeight]="200" />
+          } @else {
+            <adm-empty-state icon="insights" title="No sales in this period" message="Choose another period, or switch to “All sold” if you are looking at delivered orders only." />
+          }
+        </div>
+      </section>
+
+      <!-- By coffret -->
+      <section class="card">
+        <header class="card__head">
+          <div>
+            <h2>By coffret</h2>
+            <span class="eyebrow">Revenue · orders</span>
+          </div>
+        </header>
+        <div class="card__body">
+          @if (r.byBox.length === 0) {
+            <p class="muted">No coffret sold in this period.</p>
+          } @else {
+            <ul class="hbars">
+              @for (box of r.byBox; track box.boxId) {
+                <li>
+                  <span class="hbars__label" [title]="box.nameFr">{{ box.nameFr }}</span>
+                  <span class="hbars__track">
+                    <span class="hbars__bar" [style.width.%]="(box.revenue / maxBoxRevenue()) * 100"></span>
+                  </span>
+                  <span class="hbars__value num">{{ box.revenue | tnd: 'compact' }} <small>· {{ box.orders }}</small></span>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      </section>
+
+      <!-- Best sellers -->
+      <section class="card">
+        <header class="card__head">
+          <div>
+            <h2>Best sellers</h2>
+            <span class="eyebrow">Pieces in custom coffrets</span>
+          </div>
+        </header>
+        <div class="card__body">
+          @if (r.topSweets.length === 0) {
+            <p class="muted">No custom coffret in this period.</p>
+          } @else {
+            <ol class="hbars">
+              @for (sweet of r.topSweets; track sweet.sweetId; let i = $index) {
+                <li>
+                  <span class="hbars__label"><span class="rank">{{ i + 1 }}</span>{{ sweet.nameFr }}</span>
+                  <span class="hbars__track">
+                    <span class="hbars__bar" [class.hbars__bar--accent]="i === 0" [style.width.%]="(sweet.quantity / maxSweetQuantity()) * 100"></span>
+                  </span>
+                  <span class="hbars__value num">{{ sweet.quantity }}</span>
+                </li>
+              }
+            </ol>
+          }
+        </div>
+      </section>
+
+      <!-- By status -->
+      <section class="card">
+        <header class="card__head">
+          <div>
+            <h2>By status</h2>
+            <span class="eyebrow">All orders placed in the period</span>
+          </div>
+        </header>
+        <div class="card__body">
+          @if (r.byStatus.length === 0) {
+            <p class="muted">No orders in this period.</p>
+          } @else {
+            <ul class="status-list">
+              @for (row of r.byStatus; track row.status) {
+                <li>
+                  <adm-status-badge [status]="row.status" />
+                  <span class="num status-list__count">{{ row.orders }}</span>
+                  <span class="num status-list__value">{{ row.value | tnd }}</span>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      </section>
+    </div>
+
+    <!-- Every order behind the figures -->
+    <section class="card orders-card">
+      <header class="card__head">
+        <div>
+          <h2>Orders in this period</h2>
+          <span class="eyebrow">{{ r.ordersInPeriod }} {{ r.ordersInPeriod === 1 ? 'order' : 'orders' }} · all statuses</span>
+        </div>
+        @if (r.orders.length > 0) {
+          <button type="button" class="btn" (click)="exportCsv()">
+            <mat-icon>download</mat-icon>
+            CSV
+          </button>
+        }
+      </header>
+
+      @if (r.orders.length === 0) {
+        <adm-empty-state icon="receipt_long" title="No orders" message="Nothing was ordered in this period." />
+      } @else {
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Order</th>
+                <th>Customer</th>
+                <th>Coffret</th>
+                <th>Status</th>
+                <th class="t-right">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (order of r.orders; track order.id) {
+                <tr class="is-clickable" [class.is-muted]="order.status === 'Cancelled'" [routerLink]="['/orders']" [queryParams]="{ order: order.id }">
+                  <td>
+                    <span class="t-strong">{{ order.reference }}</span>
+                    <span class="t-sub">{{ order.createdAt | date: 'd MMM y, HH:mm' }}</span>
+                  </td>
+                  <td>
+                    {{ order.customerName }}
+                    <span class="t-sub">{{ order.customerEmail }}</span>
+                  </td>
+                  <td>
+                    {{ order.boxNameFr }}
+                    <span class="t-sub">{{ order.pieceCount }} pieces</span>
+                  </td>
+                  <td><adm-status-badge [status]="order.status" /></td>
+                  <td class="t-right t-strong num">{{ order.totalPrice | tnd }}</td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="4">
+                  {{ basisLabel(r.basis) }}
+                  <span class="t-sub">{{ r.basis === 'Delivered' ? 'delivered orders only' : 'cancelled orders excluded' }}</span>
+                </td>
+                <td class="t-right num total-cell">{{ t.revenue | tnd }}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        @if (r.ordersInPeriod > r.orders.length) {
+          <p class="truncated">Showing the latest {{ r.orders.length }} orders. The totals above include all {{ r.ordersInPeriod }}.</p>
+        }
+      }
+    </section>
+  </div>
+}

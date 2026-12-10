@@ -8,7 +8,7 @@ import { PageHeaderComponent } from '../../shared/ui/page-header.component';
 import { EmptyStateComponent, LoadingComponent } from '../../shared/ui/state-views.component';
 import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
 import { DashboardStore } from './data-access/dashboard.store';
-import { RevenueChartComponent } from './ui/revenue-chart.component';
+import { RevenueChartComponent } from '../../shared/charts/revenue-chart.component';
 
 @Component({
   selector: 'adm-dashboard-page',

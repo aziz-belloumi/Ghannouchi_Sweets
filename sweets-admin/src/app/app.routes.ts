@@ -29,6 +29,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/orders/orders.page').then((m) => m.OrdersPage)
       },
       {
+        path: 'reports',
+        title: 'Sales report · Madame Ghannouchi Admin',
+        loadComponent: () => import('./features/reports/reports.page').then((m) => m.ReportsPage)
+      },
+      {
         path: 'catalog',
         loadChildren: () => import('./features/catalog/catalog.routes').then((m) => m.CATALOG_ROUTES)
       },

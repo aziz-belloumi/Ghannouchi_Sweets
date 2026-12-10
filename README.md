@@ -407,6 +407,7 @@ All routes are prefixed with `/api`. Authenticated routes expect `Authorization:
 | `GET` | `/admin/orders?status&search&page&pageSize` | `Admin` | Paged order list with customer and box names |
 | `GET` | `/admin/orders/{id}` | `Admin` | Order detail with items and the allowed next statuses |
 | `PATCH` | `/admin/orders/{id}/status` | `Admin` | Move an order along its lifecycle (`409` if not allowed) |
+| `GET` | `/admin/reports/sales?from&to&basis` | `Admin` | Totals for a date range (shop time, inclusive) vs the previous period of equal length, revenue per day/week/month, breakdowns and the orders behind them. `basis=Delivered` counts delivered orders only |
 | `GET` | `/admin/customers` | `Admin` | Customer accounts with order count, total spent and last order |
 | `GET/POST` | `/admin/{categories,sweets,boxes}` | `Admin` | Full catalog list (including hidden items) / create |
 | `PUT` | `/admin/{categories,sweets,boxes}/{id}` | `Admin` | Update an item |
@@ -446,6 +447,8 @@ Validation failures return `400` with `{ "error": "<CompositionError code or mes
 - Orders have a status: `Pending → Confirmed → Preparing → Ready → Delivered`, one step at a time;
   any order that is not yet delivered can be `Cancelled`. The rule lives in `Order.ChangeStatus`.
 - Login, register and refresh responses include the user's `roles`.
+- Sales report days follow Tunisia time (UTC+1), so an order placed at 00:30 counts on that day. Periods up to
+  31 days are grouped by day, up to ~6 months by week (Monday–Sunday), longer ones by month; at most three years.
 - Error shapes are not uniform: Identity failures return an `IdentityError[]`, auth failures a plain
   `Unauthorized("message")` string, order/domain failures `{ "error": "..." }`, and model-binding
   failures the default `ProblemDetails` body.
@@ -550,6 +553,7 @@ npm start          # http://localhost:4300, proxies /api to http://localhost:504
 | Page | What it does |
 | --- | --- |
 | Dashboard | Revenue, orders, average coffret, open orders, customers; revenue per day; orders by status; best sellers; latest orders |
+| Sales report | Pick a period (presets or any dates) and see revenue, orders, average coffret, pieces and customers, compared with the period before; revenue per day/week/month, by coffret, best sellers, by status; every order of the period with a CSV export. The period is kept in the URL, so a report can be shared |
 | Orders | Search, filter by status, paging; side panel with the items, customer and a one-click next step or cancel |
 | Sweets / Categories / Boxes | Create, edit, and show or hide items on the storefront |
 | Customers | Accounts with order count, total spent and last order; search and sort |

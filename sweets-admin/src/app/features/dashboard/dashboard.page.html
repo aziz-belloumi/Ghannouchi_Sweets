@@ -57,7 +57,7 @@
         </div>
       </header>
       <div class="card__body">
-        <adm-revenue-chart [days]="d.revenueLast14Days" />
+        <adm-revenue-chart [points]="store.revenueSeries()" />
       </div>
     </section>
 

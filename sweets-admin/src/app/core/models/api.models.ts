@@ -137,3 +137,44 @@ export interface Dashboard {
   topSweets: { sweetId: string; nameFr: string; quantity: number }[];
   recentOrders: OrderSummary[];
 }
+
+// ---------- Sales report ----------
+
+/** `Booked`: every order that was not cancelled. `Delivered`: only delivered orders. */
+export type ReportBasis = 'Booked' | 'Delivered';
+export type ReportGranularity = 'Day' | 'Week' | 'Month';
+
+export interface PeriodTotals {
+  revenue: number;
+  orders: number;
+  averageOrderValue: number;
+  pieces: number;
+  customers: number;
+  cancelledOrders: number;
+  cancelledValue: number;
+}
+
+/** One bar of a revenue chart: a day, a week or a month (dates are inclusive, `yyyy-MM-dd`). */
+export interface SeriesPoint {
+  start: string;
+  end: string;
+  revenue: number;
+  orders: number;
+}
+
+export interface SalesReport {
+  from: string;
+  to: string;
+  granularity: ReportGranularity;
+  basis: ReportBasis;
+  totals: PeriodTotals;
+  previousFrom: string;
+  previousTo: string;
+  previousTotals: PeriodTotals;
+  series: SeriesPoint[];
+  byStatus: { status: OrderStatus; orders: number; value: number }[];
+  byBox: { boxId: string; nameFr: string; orders: number; revenue: number }[];
+  topSweets: { sweetId: string; nameFr: string; quantity: number }[];
+  orders: OrderSummary[];
+  ordersInPeriod: number;
+}

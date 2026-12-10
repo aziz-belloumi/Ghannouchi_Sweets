@@ -1,0 +1,272 @@
+:host {
+  display: block;
+}
+
+/* ---------- Period bar ---------- */
+
+.period-card {
+  position: relative;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
+  overflow: hidden;
+}
+
+.period-card__progress {
+  position: absolute;
+  inset: 0 0 auto;
+  --mat-progress-bar-active-indicator-color: var(--gs-gold);
+  --mat-progress-bar-track-color: transparent;
+}
+
+.report {
+  transition: opacity 200ms ease;
+
+  &.is-refreshing {
+    opacity: 0.6;
+  }
+}
+
+/* ---------- Hero: the total for the period ---------- */
+
+.hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 1.5rem 2.5rem;
+  padding: 2rem 2.25rem;
+  margin-bottom: 1.25rem;
+  border-radius: var(--gs-radius-lg);
+  background: var(--gs-ink);
+  color: var(--gs-ivory);
+  overflow: hidden;
+  isolation: isolate;
+
+  /* The logo's waves, very faint, as a texture */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: url('/brand/waves.svg') center / cover no-repeat;
+    opacity: 0.08;
+  }
+
+  /* A soft gold glow behind the figure */
+  &::after {
+    content: '';
+    position: absolute;
+    top: -40%;
+    left: -10%;
+    z-index: -1;
+    width: 60%;
+    height: 160%;
+    background: radial-gradient(closest-side, rgba(176, 141, 87, 0.22), transparent);
+  }
+}
+
+.hero__main {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.hero__eyebrow {
+  font-size: 0.74rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gs-gold-soft);
+}
+
+.hero__value {
+  font-family: var(--gs-font-display);
+  font-size: clamp(2.6rem, 5vw, 3.9rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.hero__compare {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.86rem;
+  color: rgba(251, 248, 243, 0.75);
+}
+
+.hero__previous {
+  color: rgba(251, 248, 243, 0.55);
+}
+
+.hero__days {
+  font-size: 0.78rem;
+  color: rgba(251, 248, 243, 0.5);
+}
+
+.hero__stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  border: 1px solid rgba(251, 248, 243, 0.12);
+  border-radius: var(--gs-radius);
+  background: rgba(251, 248, 243, 0.04);
+  backdrop-filter: blur(2px);
+
+  .stat {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.3rem;
+    padding: 1rem 1.25rem;
+
+    &:nth-child(odd) {
+      border-right: 1px solid rgba(251, 248, 243, 0.12);
+    }
+
+    &:nth-child(-n + 2) {
+      border-bottom: 1px solid rgba(251, 248, 243, 0.12);
+    }
+  }
+
+  dt {
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(251, 248, 243, 0.6);
+  }
+
+  dd {
+    margin: 0;
+    font-family: var(--gs-font-display);
+    font-size: 1.85rem;
+    font-weight: 600;
+    line-height: 1.05;
+  }
+}
+
+.hero__note {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(251, 248, 243, 0.12);
+  font-size: 0.82rem;
+  color: rgba(251, 248, 243, 0.7);
+
+  .mat-icon {
+    font-size: 17px;
+    width: 17px;
+    height: 17px;
+    color: #f0b2a6;
+  }
+}
+
+/* ---------- Breakdown grid ---------- */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.chart-card {
+  grid-column: 1 / -1;
+}
+
+.muted {
+  margin: 0;
+  color: var(--gs-muted);
+  font-size: 0.9rem;
+}
+
+.hbars__value small {
+  color: var(--gs-muted);
+  font-weight: 400;
+}
+
+.status-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.55rem 0;
+
+    & + li {
+      border-top: 1px solid var(--gs-line);
+    }
+  }
+}
+
+.status-list__count {
+  font-weight: 600;
+}
+
+.status-list__value {
+  min-width: 92px;
+  text-align: right;
+  font-size: 0.86rem;
+  color: var(--gs-ink-soft);
+}
+
+/* ---------- Orders ---------- */
+
+.orders-card {
+  overflow: hidden;
+
+  tfoot td {
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+    border-top: 1px solid var(--gs-line-strong);
+    background: var(--gs-ivory);
+    font-weight: 500;
+  }
+}
+
+.total-cell {
+  font-family: var(--gs-font-display);
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.truncated {
+  margin: 0;
+  padding: 0.75rem 1.25rem;
+  font-size: 0.8rem;
+  color: var(--gs-muted);
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1000px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hero {
+    padding: 1.5rem;
+  }
+
+  .hero__stats .stat {
+    padding: 0.85rem 1rem;
+  }
+}
