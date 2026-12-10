@@ -1,0 +1,198 @@
+<app-site-header />
+
+<main class="auth-page">
+  <div class="auth-shell">
+    <!-- Brand story -->
+    <section class="brand-panel gs-waves">
+      <span class="gs-eyebrow">{{ i18n.t('auth.badge') }}</span>
+
+      <h1 class="brand-title">{{ i18n.t('auth.heroTitle') }}</h1>
+      <p class="brand-title__ar" lang="ar" dir="rtl">فنّ الحلويات التونسية الأصيلة</p>
+
+      <p class="brand-subtitle">{{ i18n.t('auth.subtitle') }}</p>
+
+      <div class="ratios">
+        <div class="ratios__label">{{ i18n.t('auth.ratioLabel') }}</div>
+        <div class="ratios__grid">
+          @for (ratio of ratios; track ratio.key) {
+            <div class="ratio-card">
+              <div class="ratio-card__box" aria-hidden="true">
+                @for (part of ratio.parts; track $index) {
+                  <span [style.flex-grow]="part"></span>
+                }
+              </div>
+              <span class="ratio-card__label">{{ i18n.t(ratio.key) }}</span>
+            </div>
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- Auth card -->
+    <section class="auth-card">
+      <div class="mode-switcher" role="tablist" aria-label="Authentication mode">
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="mode() === 'login'"
+          class="mode-btn"
+          [class.mode-btn--active]="mode() === 'login'"
+          (click)="setMode('login')"
+        >
+          {{ i18n.t('auth.signInTab') }}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="mode() === 'register'"
+          class="mode-btn"
+          [class.mode-btn--active]="mode() === 'register'"
+          (click)="setMode('register')"
+        >
+          {{ i18n.t('auth.registerTab') }}
+        </button>
+        <span class="mode-indicator" [class.mode-indicator--right]="mode() === 'register'" aria-hidden="true"></span>
+      </div>
+
+      @if (errorMessage(); as error) {
+        <div class="error-banner" role="alert">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ error }}</span>
+        </div>
+      }
+
+      @if (mode() === 'login') {
+        <form class="auth-form" [formGroup]="loginForm" (ngSubmit)="submitLogin()" @panelSwap>
+          <div class="form-header">
+            <h2>{{ i18n.t('auth.loginTitle') }}</h2>
+            <p>{{ i18n.t('auth.loginSubtitle') }}</p>
+          </div>
+
+          <mat-form-field appearance="outline" class="luxury-field">
+            <mat-label>{{ i18n.t('auth.emailLabel') }}</mat-label>
+            <mat-icon matPrefix>mail_outline</mat-icon>
+            <input matInput type="email" formControlName="email" [placeholder]="i18n.t('auth.emailPlaceholder')" autocomplete="email" />
+            @if (loginForm.controls.email.hasError('required') && loginForm.controls.email.touched) {
+              <mat-error>{{ i18n.t('auth.emailRequired') }}</mat-error>
+            } @else if (loginForm.controls.email.hasError('email') && loginForm.controls.email.touched) {
+              <mat-error>{{ i18n.t('auth.emailInvalid') }}</mat-error>
+            }
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="luxury-field">
+            <mat-label>{{ i18n.t('auth.passwordLabel') }}</mat-label>
+            <mat-icon matPrefix>lock_outline</mat-icon>
+            <input
+              matInput
+              [type]="hidePassword() ? 'password' : 'text'"
+              formControlName="password"
+              placeholder="••••••••"
+              autocomplete="current-password"
+            />
+            <button
+              mat-icon-button
+              matSuffix
+              type="button"
+              (click)="togglePasswordVisibility()"
+              [attr.aria-label]="hidePassword() ? i18n.t('auth.showPassword') : i18n.t('auth.hidePassword')"
+            >
+              <mat-icon>{{ hidePassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
+            </button>
+            @if (loginForm.controls.password.hasError('required') && loginForm.controls.password.touched) {
+              <mat-error>{{ i18n.t('auth.passwordRequired') }}</mat-error>
+            } @else if (loginForm.controls.password.hasError('minlength') && loginForm.controls.password.touched) {
+              <mat-error>{{ i18n.t('auth.passwordMin') }}</mat-error>
+            }
+          </mat-form-field>
+
+          <button type="submit" class="gs-btn gs-btn--block" [disabled]="isSubmitting()">
+            @if (isSubmitting()) {
+              <mat-spinner diameter="18"></mat-spinner>
+              <span>{{ i18n.t('auth.signingInBtn') }}</span>
+            } @else {
+              <span>{{ i18n.t('auth.signInBtn') }}</span>
+              <mat-icon>arrow_forward</mat-icon>
+            }
+          </button>
+
+          <p class="switch-hint">
+            {{ i18n.t('auth.noAccount') }}
+            <button type="button" class="link-btn" (click)="setMode('register')">{{ i18n.t('auth.registerTab') }}</button>
+          </p>
+        </form>
+      } @else {
+        <form class="auth-form" [formGroup]="registerForm" (ngSubmit)="submitRegister()" @panelSwap>
+          <div class="form-header">
+            <h2>{{ i18n.t('auth.registerTitle') }}</h2>
+            <p>{{ i18n.t('auth.registerSubtitle') }}</p>
+          </div>
+
+          <mat-form-field appearance="outline" class="luxury-field">
+            <mat-label>{{ i18n.t('auth.fullNameLabel') }}</mat-label>
+            <mat-icon matPrefix>person_outline</mat-icon>
+            <input matInput type="text" formControlName="fullName" [placeholder]="i18n.t('auth.fullNamePlaceholder')" autocomplete="name" />
+            @if (registerForm.controls.fullName.hasError('required') && registerForm.controls.fullName.touched) {
+              <mat-error>{{ i18n.t('auth.fullNameRequired') }}</mat-error>
+            } @else if (registerForm.controls.fullName.hasError('minlength') && registerForm.controls.fullName.touched) {
+              <mat-error>{{ i18n.t('auth.fullNameMin') }}</mat-error>
+            }
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="luxury-field">
+            <mat-label>{{ i18n.t('auth.emailLabel') }}</mat-label>
+            <mat-icon matPrefix>mail_outline</mat-icon>
+            <input matInput type="email" formControlName="email" [placeholder]="i18n.t('auth.emailPlaceholder')" autocomplete="email" />
+            @if (registerForm.controls.email.hasError('required') && registerForm.controls.email.touched) {
+              <mat-error>{{ i18n.t('auth.emailRequired') }}</mat-error>
+            } @else if (registerForm.controls.email.hasError('email') && registerForm.controls.email.touched) {
+              <mat-error>{{ i18n.t('auth.emailInvalid') }}</mat-error>
+            }
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="luxury-field">
+            <mat-label>{{ i18n.t('auth.passwordLabel') }}</mat-label>
+            <mat-icon matPrefix>lock_outline</mat-icon>
+            <input
+              matInput
+              [type]="hidePassword() ? 'password' : 'text'"
+              formControlName="password"
+              [placeholder]="i18n.t('auth.passwordPlaceholder')"
+              autocomplete="new-password"
+            />
+            <button
+              mat-icon-button
+              matSuffix
+              type="button"
+              (click)="togglePasswordVisibility()"
+              [attr.aria-label]="hidePassword() ? i18n.t('auth.showPassword') : i18n.t('auth.hidePassword')"
+            >
+              <mat-icon>{{ hidePassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
+            </button>
+            @if (registerForm.controls.password.hasError('required') && registerForm.controls.password.touched) {
+              <mat-error>{{ i18n.t('auth.passwordRequired') }}</mat-error>
+            } @else if (registerForm.controls.password.hasError('minlength') && registerForm.controls.password.touched) {
+              <mat-error>{{ i18n.t('auth.passwordMin') }}</mat-error>
+            }
+          </mat-form-field>
+
+          <button type="submit" class="gs-btn gs-btn--block" [disabled]="isSubmitting()">
+            @if (isSubmitting()) {
+              <mat-spinner diameter="18"></mat-spinner>
+              <span>{{ i18n.t('auth.registeringBtn') }}</span>
+            } @else {
+              <span>{{ i18n.t('auth.registerBtn') }}</span>
+              <mat-icon>arrow_forward</mat-icon>
+            }
+          </button>
+
+          <p class="switch-hint">
+            {{ i18n.t('auth.haveAccount') }}
+            <button type="button" class="link-btn" (click)="setMode('login')">{{ i18n.t('auth.signInTab') }}</button>
+          </p>
+        </form>
+      }
+    </section>
+  </div>
+</main>
+
+<app-site-footer />

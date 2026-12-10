@@ -1,0 +1,306 @@
+@use '@angular/material' as mat;
+
+/* ==========================================================================
+   Madame Ghannouchi — Pâtisserie Tunisienne
+   Brand palette derived from the logo: charcoal ink on warm ivory, with the
+   sand-coloured waves of the logo background and a sparing champagne-gold
+   accent for the "jewellery" touch.
+   ========================================================================== */
+
+$gs-theme: mat.define-theme((
+  color: (
+    theme-type: light,
+    primary: mat.$orange-palette,
+    tertiary: mat.$yellow-palette
+  ),
+  typography: (
+    plain-family: 'Jost, system-ui, sans-serif',
+    brand-family: 'Cormorant Garamond, Georgia, serif'
+  ),
+  density: (
+    scale: 0
+  )
+));
+
+html {
+  @include mat.all-component-themes($gs-theme);
+}
+
+:root {
+  /* Core brand */
+  --gs-ink: #231e1c;
+  --gs-ink-2: #3a322e;
+  --gs-ink-soft: #5c524c;
+  --gs-muted: #8b8079;
+  --gs-ivory: #fbf8f3;
+  --gs-paper: #ffffff;
+  --gs-cream: #f6f0e7;
+  --gs-sand: #eae1d4;
+  --gs-line: #e6ddd0;
+  --gs-line-strong: #d6cab8;
+  --gs-gold: #b08d57;
+  --gs-gold-deep: #8f6f3e;
+  --gs-gold-soft: #dcc8a4;
+  --gs-sage: #5f7a5c;
+  --gs-sage-soft: #e7eee3;
+  --gs-rose: #a4493d;
+  --gs-rose-soft: #f7e7e3;
+
+  /* Legacy aliases (kept so nothing references a missing variable) */
+  --gs-espresso: var(--gs-ink);
+  --gs-cocoa-muted: var(--gs-ink-soft);
+  --gs-caramel: var(--gs-gold-deep);
+
+  /* Type */
+  --gs-font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --gs-font-sans: 'Jost', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --gs-font-arabic: 'Noto Naskh Arabic', 'Jost', serif;
+
+  /* Shape & depth */
+  --gs-radius-sm: 10px;
+  --gs-radius: 16px;
+  --gs-radius-lg: 24px;
+  --gs-shadow-sm: 0 1px 2px rgba(35, 30, 28, 0.05), 0 2px 8px rgba(35, 30, 28, 0.04);
+  --gs-shadow: 0 2px 6px rgba(35, 30, 28, 0.04), 0 12px 32px rgba(35, 30, 28, 0.07);
+  --gs-shadow-lg: 0 4px 12px rgba(35, 30, 28, 0.05), 0 28px 60px rgba(35, 30, 28, 0.12);
+  --gs-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Material 3 system tokens → brand */
+  --mat-sys-primary: var(--gs-ink);
+  --mat-sys-on-primary: var(--gs-ivory);
+  --mat-sys-surface: var(--gs-paper);
+  --mat-sys-on-surface: var(--gs-ink);
+  --mat-sys-on-surface-variant: var(--gs-ink-soft);
+  --mat-sys-outline: var(--gs-line-strong);
+  --mat-sys-outline-variant: var(--gs-line);
+  --mat-sys-error: var(--gs-rose);
+
+  @include mat.form-field-overrides((
+    outlined-container-shape: 12px,
+    outlined-outline-color: var(--gs-line-strong),
+    outlined-hover-outline-color: var(--gs-ink-soft),
+    outlined-focus-outline-color: var(--gs-ink),
+    outlined-focus-label-text-color: var(--gs-ink),
+    outlined-label-text-color: var(--gs-muted),
+    outlined-input-text-color: var(--gs-ink),
+    container-text-font: var(--gs-font-sans),
+    outlined-label-text-font: var(--gs-font-sans),
+  ));
+
+  @include mat.snack-bar-overrides((
+    container-color: var(--gs-ink),
+    supporting-text-color: var(--gs-ivory),
+    button-color: var(--gs-gold-soft),
+    container-shape: 12px,
+    supporting-text-font: var(--gs-font-sans),
+  ));
+
+  @include mat.tooltip-overrides((
+    container-color: var(--gs-ink),
+    supporting-text-color: var(--gs-ivory),
+    supporting-text-font: var(--gs-font-sans),
+  ));
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--gs-font-sans);
+  font-weight: 400;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--gs-ink);
+  background: var(--gs-ivory);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--gs-font-display);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  margin: 0;
+}
+
+/* Cormorant defaults to old-style figures; counts and prices read better lining. */
+h1,
+h2,
+h3,
+h4,
+.gs-num {
+  font-variant-numeric: lining-nums;
+}
+
+p {
+  margin: 0;
+}
+
+[lang='ar'] {
+  font-family: var(--gs-font-arabic);
+  letter-spacing: 0;
+}
+
+::selection {
+  background: var(--gs-gold-soft);
+  color: var(--gs-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--gs-gold);
+  outline-offset: 2px;
+}
+
+/* ---------- Reusable brand primitives ---------- */
+
+.gs-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-family: var(--gs-font-sans);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--gs-gold-deep);
+
+  &::before {
+    content: '';
+    width: 22px;
+    height: 1px;
+    background: currentColor;
+    opacity: 0.6;
+  }
+}
+
+.gs-waves {
+  background-image: url('/brand/waves.svg');
+  background-size: cover;
+  background-position: center;
+}
+
+.gs-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 52px;
+  padding: 0 1.6rem;
+  border: 1px solid var(--gs-ink);
+  border-radius: 999px;
+  background: var(--gs-ink);
+  color: var(--gs-ivory);
+  font-family: var(--gs-font-sans);
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 220ms var(--gs-ease), color 220ms var(--gs-ease),
+    border-color 220ms var(--gs-ease), transform 220ms var(--gs-ease), box-shadow 220ms var(--gs-ease);
+
+  .mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    transition: transform 220ms var(--gs-ease);
+  }
+
+  &:hover:not(:disabled) {
+    background: var(--gs-ink-2);
+    box-shadow: 0 10px 24px rgba(35, 30, 28, 0.18);
+    transform: translateY(-1px);
+
+    .mat-icon:last-child {
+      transform: translateX(3px);
+    }
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    background: var(--gs-sand);
+    border-color: var(--gs-sand);
+    color: var(--gs-muted);
+  }
+
+  &--ghost {
+    background: transparent;
+    color: var(--gs-ink);
+
+    &:hover:not(:disabled) {
+      background: var(--gs-ink);
+      color: var(--gs-ivory);
+    }
+  }
+
+  &--block {
+    width: 100%;
+  }
+
+  .mat-mdc-progress-spinner {
+    --mat-progress-spinner-active-indicator-color: currentColor;
+  }
+}
+
+/* Material form field polish */
+.luxury-field {
+  width: 100%;
+
+  .mat-mdc-text-field-wrapper {
+    background: var(--gs-paper);
+    border-radius: 12px;
+  }
+
+  .mat-mdc-form-field-icon-prefix > .mat-icon {
+    color: var(--gs-muted);
+    padding: 0 0.35rem 0 0.75rem;
+    font-size: 20px;
+  }
+
+  &.mat-focused .mat-mdc-form-field-icon-prefix > .mat-icon {
+    color: var(--gs-ink);
+  }
+}
+
+/* Scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--gs-line-strong);
+  border-radius: 999px;
+  border: 2px solid var(--gs-ivory);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--gs-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
