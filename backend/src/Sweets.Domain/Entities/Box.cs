@@ -49,4 +49,31 @@ public class Box
         SortOrder = sortOrder;
         IsActive = true;
     }
+
+    public void Update(
+        string nameAr,
+        string nameFr,
+        int capacity,
+        BoxPriceMode priceMode,
+        decimal? fixedPrice,
+        string? imageUrl,
+        int sortOrder)
+    {
+        if (string.IsNullOrWhiteSpace(nameFr) || string.IsNullOrWhiteSpace(nameAr))
+            throw new ArgumentException("Both names are required.");
+        if (capacity <= 0)
+            throw new ArgumentException("Capacity must be positive.", nameof(capacity));
+        if (priceMode == BoxPriceMode.Fixed && (fixedPrice is null || fixedPrice <= 0))
+            throw new ArgumentException("Fixed price required and must be positive.", nameof(fixedPrice));
+
+        NameAr = nameAr.Trim();
+        NameFr = nameFr.Trim();
+        Capacity = capacity;
+        PriceMode = priceMode;
+        FixedPrice = priceMode == BoxPriceMode.Fixed ? fixedPrice : null;
+        ImageUrl = string.IsNullOrWhiteSpace(imageUrl) ? null : imageUrl.Trim();
+        SortOrder = sortOrder;
+    }
+
+    public void SetActive(bool isActive) => IsActive = isActive;
 }

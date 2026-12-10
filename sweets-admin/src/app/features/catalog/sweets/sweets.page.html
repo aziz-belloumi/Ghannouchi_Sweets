@@ -1,0 +1,84 @@
+<adm-page-header eyebrow="Catalog" title="Sweets" subtitle="The pieces customers choose from when they compose a coffret.">
+  <button type="button" class="btn btn--primary" (click)="openForm()">
+    <mat-icon>add</mat-icon>
+    New sweet
+  </button>
+</adm-page-header>
+
+<section class="card catalog-card">
+  <div class="toolbar">
+    <label class="search">
+      <mat-icon>search</mat-icon>
+      <input
+        type="search"
+        placeholder="Search sweets"
+        aria-label="Search sweets"
+        [value]="store.search()"
+        (input)="store.setSearch($any($event.target).value)"
+      />
+    </label>
+    <div class="toolbar__end">
+      <span class="num">{{ store.activeCount() }} on sale · {{ store.entities().length }} total</span>
+      <mat-slide-toggle [checked]="store.showInactive()" (change)="store.setShowInactive($event.checked)">
+        Show hidden
+      </mat-slide-toggle>
+    </div>
+  </div>
+
+  @if (store.error(); as error) {
+    <adm-empty-state icon="cloud_off" tone="error" title="Sweets could not be loaded" [message]="error" actionLabel="Try again" (action)="store.load()" />
+  } @else if (store.isPending() && store.entities().length === 0) {
+    <adm-loading />
+  } @else if (store.visible().length === 0) {
+    <adm-empty-state
+      icon="cake"
+      [title]="store.entities().length ? 'No sweet matches' : 'No sweets yet'"
+      [message]="store.entities().length ? 'Try another search.' : 'Add the first sweet of the collection.'"
+      [actionLabel]="store.entities().length ? undefined : 'New sweet'"
+      (action)="openForm()"
+    />
+  } @else {
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Sweet</th>
+            <th class="hide-sm">Category</th>
+            <th class="t-right">Price / piece</th>
+            <th>On sale</th>
+            <th><span class="cdk-visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (sweet of store.visible(); track sweet.id) {
+            <tr [class.is-muted]="!sweet.isActive">
+              <td>
+                <div class="name-cell">
+                  <adm-thumb [name]="sweet.nameFr" [url]="sweet.imageUrl" />
+                  <div>
+                    <span class="t-strong">{{ sweet.nameFr }}</span>
+                    <span class="t-sub" lang="ar" dir="rtl">{{ sweet.nameAr }}</span>
+                  </div>
+                </div>
+              </td>
+              <td class="hide-sm"><span class="pill">{{ sweet.categoryNameFr }}</span></td>
+              <td class="t-right t-strong num">{{ sweet.pricePerPiece | tnd }}</td>
+              <td>
+                <mat-slide-toggle
+                  [checked]="sweet.isActive"
+                  (change)="store.setActive(sweet, $event.checked)"
+                  [attr.aria-label]="'Sell ' + sweet.nameFr"
+                />
+              </td>
+              <td class="t-actions">
+                <button type="button" class="icon-btn" (click)="openForm(sweet)" matTooltip="Edit" [attr.aria-label]="'Edit ' + sweet.nameFr">
+                  <mat-icon>edit</mat-icon>
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

@@ -1,0 +1,139 @@
+<adm-page-header eyebrow="Overview" title="Orders" subtitle="Follow each coffret from the kitchen to the customer.">
+  <button type="button" class="btn" (click)="store.reload()" [disabled]="store.isPending()">
+    <mat-icon>refresh</mat-icon>
+    Refresh
+  </button>
+</adm-page-header>
+
+<div class="layout" [class.layout--with-panel]="store.selectedId()">
+  <section class="card list">
+    <div class="toolbar">
+      <label class="search">
+        <mat-icon>search</mat-icon>
+        <input type="search" [formControl]="search" placeholder="Reference, customer or email" aria-label="Search orders" />
+      </label>
+
+      <div class="chips" role="tablist" aria-label="Filter by status">
+        <button
+          type="button"
+          role="tab"
+          class="chip"
+          [class.is-active]="store.query().status === null"
+          [attr.aria-selected]="store.query().status === null"
+          (click)="store.setStatusFilter(null)"
+        >
+          All
+        </button>
+        @for (status of statuses; track status) {
+          <button
+            type="button"
+            role="tab"
+            class="chip"
+            [class.is-active]="store.query().status === status"
+            [attr.aria-selected]="store.query().status === status"
+            (click)="store.setStatusFilter(status)"
+          >
+            {{ meta[status].label }}
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (store.error(); as error) {
+      <adm-empty-state
+        icon="cloud_off"
+        tone="error"
+        title="Orders could not be loaded"
+        [message]="error"
+        actionLabel="Try again"
+        (action)="store.reload()"
+      />
+    } @else if (store.isPending() && store.items().length === 0) {
+      <adm-loading />
+    } @else if (store.items().length === 0) {
+      <adm-empty-state
+        icon="receipt_long"
+        [title]="store.isFiltered() ? 'No matching orders' : 'No orders yet'"
+        [message]="store.isFiltered() ? 'Try another status or search term.' : 'Orders placed on the storefront will appear here.'"
+      />
+    } @else {
+      <div class="table-wrap" [class.is-refreshing]="store.isPending()">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Order</th>
+              <th>Customer</th>
+              <th class="hide-md">Coffret</th>
+              <th>Status</th>
+              <th class="t-right">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (order of store.items(); track order.id) {
+              <tr
+                class="is-clickable"
+                [class.is-selected]="store.selectedId() === order.id"
+                tabindex="0"
+                (click)="select(order.id)"
+                (keydown.enter)="select(order.id)"
+              >
+                <td>
+                  <span class="t-strong">{{ order.reference }}</span>
+                  <span class="t-sub">{{ order.createdAt | date: 'd MMM y, HH:mm' }}</span>
+                </td>
+                <td>
+                  {{ order.customerName }}
+                  <span class="t-sub">{{ order.customerEmail }}</span>
+                </td>
+                <td class="hide-md">
+                  {{ order.boxNameFr }}
+                  <span class="t-sub">{{ order.pieceCount }} pieces</span>
+                </td>
+                <td><adm-status-badge [status]="order.status" /></td>
+                <td class="t-right t-strong num">{{ order.totalPrice | tnd }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <footer class="pager">
+        <span class="num">{{ store.rangeStart() }}–{{ store.rangeEnd() }} of {{ store.total() }}</span>
+        <div class="pager__buttons">
+          <button
+            type="button"
+            class="icon-btn"
+            [disabled]="store.query().page <= 1"
+            (click)="store.goToPage(store.query().page - 1)"
+            aria-label="Previous page"
+          >
+            <mat-icon>chevron_left</mat-icon>
+          </button>
+          <span class="num">Page {{ store.query().page }} / {{ store.pageCount() }}</span>
+          <button
+            type="button"
+            class="icon-btn"
+            [disabled]="store.query().page >= store.pageCount()"
+            (click)="store.goToPage(store.query().page + 1)"
+            aria-label="Next page"
+          >
+            <mat-icon>chevron_right</mat-icon>
+          </button>
+        </div>
+      </footer>
+    }
+  </section>
+
+  @if (store.selectedId()) {
+    <aside class="card detail">
+      <adm-order-detail-panel
+        [detail]="store.detail()"
+        [loading]="store.detailLoading()"
+        [error]="store.detailError()"
+        [updatingStatus]="store.updatingStatus()"
+        (closed)="closePanel()"
+        (statusChange)="changeStatus($event)"
+      />
+    </aside>
+  }
+</div>

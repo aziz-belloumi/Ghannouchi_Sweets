@@ -48,7 +48,8 @@ public class AuthController(
             AccessToken = accessToken,
             RefreshToken = refreshToken,
             Email = user.Email,
-            FullName = user.FullName
+            FullName = user.FullName,
+            Roles = roles.ToList()
         });
     }
 
@@ -77,7 +78,8 @@ public class AuthController(
             AccessToken = accessToken,
             RefreshToken = refreshToken,
             Email = user.Email!,
-            FullName = user.FullName
+            FullName = user.FullName,
+            Roles = roles.ToList()
         });
     }
 
@@ -119,7 +121,8 @@ public class AuthController(
             AccessToken = newAccessToken,
             RefreshToken = newRefreshToken,
             Email = user.Email!,
-            FullName = user.FullName
+            FullName = user.FullName,
+            Roles = roles.ToList()
         });
     }
 }

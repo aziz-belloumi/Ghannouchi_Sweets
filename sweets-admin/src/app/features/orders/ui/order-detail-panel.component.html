@@ -1,0 +1,122 @@
+<div class="panel">
+  <header class="panel__head">
+    <div>
+      <span class="eyebrow">Order</span>
+      <h2>{{ detail()?.reference ?? '…' }}</h2>
+    </div>
+    <button type="button" class="icon-btn" (click)="closed.emit()" aria-label="Close order details">
+      <mat-icon>close</mat-icon>
+    </button>
+  </header>
+
+  @if (loading()) {
+    <adm-loading />
+  } @else if (error(); as message) {
+    <adm-empty-state icon="error_outline" tone="error" title="Could not load this order" [message]="message" />
+  } @else if (detail(); as order) {
+    <div class="panel__body">
+      <div class="summary">
+        <adm-status-badge [status]="order.status" />
+        <span class="summary__date">{{ order.createdAt | date: 'EEE d MMM y, HH:mm' }}</span>
+      </div>
+
+      <!-- Timeline -->
+      @if (order.status === 'Cancelled') {
+        <div class="cancelled-note">
+          <mat-icon>block</mat-icon>
+          <span>This order was cancelled{{ order.updatedAt ? ' on ' + (order.updatedAt | date: 'd MMM, HH:mm') : '' }}.</span>
+        </div>
+      } @else {
+        <ol class="timeline">
+          @for (step of flow; track step; let i = $index) {
+            <li [class.is-done]="i < currentStep()" [class.is-current]="i === currentStep()">
+              <span class="timeline__dot">
+                @if (i < currentStep()) {
+                  <mat-icon>check</mat-icon>
+                }
+              </span>
+              <span class="timeline__label">{{ meta[step].label }}</span>
+            </li>
+          }
+        </ol>
+      }
+
+      <!-- Customer -->
+      <section class="block">
+        <h3 class="block__title">Customer</h3>
+        <div class="customer">
+          <span class="customer__avatar">{{ order.customerName.charAt(0) }}</span>
+          <div>
+            <div class="customer__name">{{ order.customerName }}</div>
+            @if (order.customerEmail) {
+              <a class="customer__email" [href]="'mailto:' + order.customerEmail">{{ order.customerEmail }}</a>
+            }
+          </div>
+        </div>
+      </section>
+
+      <!-- Contents -->
+      <section class="block">
+        <h3 class="block__title">
+          {{ order.boxNameFr }}
+          <span>{{ pieceCount() || order.boxCapacity }} pieces</span>
+        </h3>
+
+        @if (order.items.length) {
+          <ul class="items">
+            @for (item of order.items; track item.sweetId) {
+              <li>
+                <span class="items__qty num">{{ item.quantity }}×</span>
+                <span class="items__name">
+                  {{ item.sweetNameFr }}
+                  <small lang="ar" dir="rtl">{{ item.sweetNameAr }}</small>
+                </span>
+                <span class="items__price num">{{ item.unitPrice * item.quantity | tnd }}</span>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="muted">Ready-made coffret — no custom composition.</p>
+        }
+
+        <div class="total">
+          <span>Total</span>
+          <strong class="num">{{ order.totalPrice | tnd }}</strong>
+        </div>
+      </section>
+    </div>
+
+    @if (nextStatus() || canCancel()) {
+      <footer class="panel__actions">
+        @if (canCancel()) {
+          <button
+            type="button"
+            class="btn btn--danger"
+            [disabled]="updatingStatus() !== null"
+            (click)="statusChange.emit('Cancelled')"
+          >
+            @if (updatingStatus() === 'Cancelled') {
+              <mat-spinner diameter="16" />
+            }
+            Cancel order
+          </button>
+        }
+        @if (nextStatus(); as next) {
+          <button
+            type="button"
+            class="btn btn--primary"
+            [disabled]="updatingStatus() !== null"
+            (click)="statusChange.emit(next)"
+          >
+            @if (updatingStatus() === next) {
+              <mat-spinner diameter="16" />
+            } @else {
+              <mat-icon>{{ meta[next].icon }}</mat-icon>
+            }
+            {{ meta[next].action }}
+          </button>
+        }
+      </footer>
+    }
+  }
+</div>

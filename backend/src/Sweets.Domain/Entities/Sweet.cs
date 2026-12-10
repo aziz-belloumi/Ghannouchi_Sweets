@@ -37,4 +37,20 @@ public class Sweet
         ImageUrl = imageUrl;
         IsActive = true;
     }
+
+    public void Update(string nameAr, string nameFr, decimal pricePerPiece, Guid categoryId, string? imageUrl)
+    {
+        if (string.IsNullOrWhiteSpace(nameFr) || string.IsNullOrWhiteSpace(nameAr))
+            throw new ArgumentException("Both names are required.");
+        if (pricePerPiece <= 0)
+            throw new ArgumentException("Price per piece must be positive.", nameof(pricePerPiece));
+
+        NameAr = nameAr.Trim();
+        NameFr = nameFr.Trim();
+        PricePerPiece = pricePerPiece;
+        CategoryId = categoryId;
+        ImageUrl = string.IsNullOrWhiteSpace(imageUrl) ? null : imageUrl.Trim();
+    }
+
+    public void SetActive(bool isActive) => IsActive = isActive;
 }

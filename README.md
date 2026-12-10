@@ -30,6 +30,7 @@ The repository contains two applications that run side by side:
 - [Security model](#security-model)
 - [Configuration](#configuration)
 - [Design system & theming](#design-system--theming)
+- [Admin back office](#admin-back-office)
 - [Testing](#testing)
 - [Production build](#production-build)
 - [Project conventions](#project-conventions)
@@ -201,7 +202,8 @@ Ghannouchi_Sweets/
 │   │   └── Sweets.Infrastructure/← AppDbContext, EF configurations, migrations,
 │   │                               Identity user, JWT service, DbSeeder
 │   └── tests/
-│       └── Sweets.Domain.Tests/  ← xUnit tests for BoxCompositionValidator
+│       └── Sweets.Domain.Tests/  ← xUnit tests for composition rules and order status
+├── sweets-admin/                 ← back-office Angular app (port 4300), see "Admin back office"
 └── sweets-frontend/
     ├── angular.json, proxy.conf.json, package.json
     └── src/
@@ -331,7 +333,8 @@ npm install
 npm start
 ```
 
-Open `http://localhost:4200`. The dev server uses `proxy.conf.json` to forward `/api/**` to
+Open `http://localhost:4200`. The back office runs the same way from `sweets-admin` on
+`http://localhost:4300` (see [Admin back office](#admin-back-office)). Each dev server uses `proxy.conf.json` to forward `/api/**` to
 `http://localhost:5046`, so `environment.development.ts` can keep `apiUrl: '/api'`.
 
 ### Seeded credentials
@@ -400,6 +403,14 @@ All routes are prefixed with `/api`. Authenticated routes expect `Authorization:
 | `POST` | `/boxes` | `Admin` | Create a fixed-price box |
 | `POST` | `/orders/custom-box` | bearer | Validate a composition and create a custom-box order |
 | `POST` | `/orders/fixed-box` | bearer | Order a predefined box by `boxId` and `quantity` |
+| `GET` | `/admin/dashboard` | `Admin` | KPIs, 14-day revenue, status breakdown, best sellers, latest orders |
+| `GET` | `/admin/orders?status&search&page&pageSize` | `Admin` | Paged order list with customer and box names |
+| `GET` | `/admin/orders/{id}` | `Admin` | Order detail with items and the allowed next statuses |
+| `PATCH` | `/admin/orders/{id}/status` | `Admin` | Move an order along its lifecycle (`409` if not allowed) |
+| `GET` | `/admin/customers` | `Admin` | Customer accounts with order count, total spent and last order |
+| `GET/POST` | `/admin/{categories,sweets,boxes}` | `Admin` | Full catalog list (including hidden items) / create |
+| `PUT` | `/admin/{categories,sweets,boxes}/{id}` | `Admin` | Update an item |
+| `PATCH` | `/admin/{categories,sweets,boxes}/{id}/active` | `Admin` | Show or hide an item on the storefront |
 
 Custom-box payload:
 
@@ -425,13 +436,16 @@ Validation failures return `400` with `{ "error": "<CompositionError code or mes
   `sortOrder`.
 - `POST /api/sweets` answers `201 CreatedAtAction`; `POST /api/categories` and `POST /api/boxes`
   return the created entity with `200`.
-- Custom-box ordering: build `BoxComposition` → `BoxCompositionValidator.Validate` → confirm every
-  sweet id exists → resolve the user from the `NameIdentifier` claim →
-  `total = capacity × 2.5` → save `Order` with its `OrderItem`s.
+- Custom-box ordering: build `BoxComposition` → `BoxCompositionValidator.Validate` → confirm the box exists, is active and
+  matches `boxCapacity` → confirm every sweet exists and is on sale → resolve the user from the `NameIdentifier` claim →
+  `total = box.FixedPrice` for fixed-price boxes, otherwise `Σ pricePerPiece × quantity` → save `Order` with its `OrderItem`s.
 - Fixed-box ordering: load the box, `total = (FixedPrice ?? 0) × quantity`, then save an order with
   an empty item list.
 - The sweet-existence check calls `ToList()` instead of `ToListAsync()` on purpose — a workaround
   documented in `OrdersController` for a .NET 10 compiler issue.
+- Orders have a status: `Pending → Confirmed → Preparing → Ready → Delivered`, one step at a time;
+  any order that is not yet delivered can be `Cancelled`. The rule lives in `Order.ChangeStatus`.
+- Login, register and refresh responses include the user's `roles`.
 - Error shapes are not uniform: Identity failures return an `IdentityError[]`, auth failures a plain
   `Unauthorized("message")` string, order/domain failures `{ "error": "..." }`, and model-binding
   failures the default `ProblemDetails` body.
@@ -501,7 +515,7 @@ The visual identity is derived from the **Madame Ghannouchi** logo (`public/bran
 warm ivory, the sand-coloured waves of the logo background, and a sparing champagne-gold accent.
 
 - **Brand assets** (`public/brand/`): `logo-dark.png` / `logo-light.png` (transparent cut-outs of the
-  logo for light and dark surfaces), `logo-original.jpg`, `monogram.svg` (favicon) and `waves.svg`
+  logo for light and dark surfaces), `logo-original.jpg`, `cake.svg` / `cake-180.png` / `favicon.ico` (tab and home-screen icon) and `waves.svg`
   (decorative background used by `.gs-waves`).
 - **Design tokens** (`src/styles.scss`): `--gs-ink #231e1c`, `--gs-ivory #fbf8f3`, `--gs-cream #f6f0e7`,
   `--gs-sand #eae1d4`, `--gs-line #e6ddd0`, `--gs-gold #b08d57`, `--gs-gold-deep #8f6f3e`,
@@ -519,6 +533,44 @@ warm ivory, the sand-coloured waves of the logo background, and a sparing champa
   transitions respect `prefers-reduced-motion`.
 - **Artwork**: `SweetVisualComponent` draws an inline SVG pastry from one of five gradient palettes
   when a sweet has no image, and falls back to it when an image URL fails to load.
+
+---
+
+## Admin back office
+
+`sweets-admin/` is a separate Angular app for the atelier team. It uses the same API and the same
+brand, and only accounts with the `Admin` role can sign in.
+
+```powershell
+cd sweets-admin
+npm install
+npm start          # http://localhost:4300, proxies /api to http://localhost:5046
+```
+
+| Page | What it does |
+| --- | --- |
+| Dashboard | Revenue, orders, average coffret, open orders, customers; revenue per day; orders by status; best sellers; latest orders |
+| Orders | Search, filter by status, paging; side panel with the items, customer and a one-click next step or cancel |
+| Sweets / Categories / Boxes | Create, edit, and show or hide items on the storefront |
+| Customers | Accounts with order count, total spent and last order; search and sort |
+
+Structure (`src/app/`):
+
+```
+core/       auth store, guards, token-refresh interceptor, API models, shared state features
+layout/     the sidebar shell
+shared/     pipes (tnd) and UI pieces (status badge, page header, empty/loading states, dialogs)
+features/   one folder per area: <feature>/data-access (api + store), <feature>/ui, <feature>.page.ts
+```
+
+State management uses **NgRx Signal Store**. `AuthStore` is app-wide. Every other store is provided
+by its route or page, so it is created when the page opens and freed when it closes. Two reusable
+store features keep the stores small:
+- `withRequestStatus` adds pending, fulfilled and error state.
+- `withCatalogCrud` adds entity list, search, save and optimistic show/hide with rollback.
+
+In production builds the API address comes from `src/environments/environment.ts`. Allowed browser
+origins are set on the API with `Cors:AllowedOrigins`, which defaults to ports 4200 and 4300.
 
 ---
 
@@ -541,6 +593,9 @@ npm test
 ```
 
 Specs: `box-composition.validator.spec.ts`, `i18n.service.spec.ts`, `app.spec.ts`.
+
+Back office (`cd sweets-admin; npm test`): orders store, admin guard, API error parsing, slugify
+and the dinar pipe.
 
 ---
 
@@ -604,11 +659,9 @@ files; the API and the SPA are deployed separately.
 
 ## Known limitations & roadmap
 
-- Custom-box pricing is currently hard-coded server-side as `capacity × 2.5`, while the UI estimates
-  from each sweet's `pricePerPiece`; the two can disagree. Move pricing into the box/order domain.
-- No order history, order status or payment endpoints yet — orders are only created.
-- Catalog data (categories, sweets, boxes) is not seeded; it must be created through the admin API.
-- The production `apiUrl` and the CORS origin are hard-coded for local development.
+- Customers cannot see their order history or status on the storefront yet; there are no payment endpoints.
+- Catalog data (categories, sweets, boxes) is not seeded; create it in the back office.
+- The production `apiUrl` values still point to localhost; set them (and `Cors:AllowedOrigins`) before deploying.
 - Swagger is enabled only in Development; there is no rate limiting on auth endpoints.
 - No CI pipeline or container setup is included in the repository.
 - The `Application` project contains contracts only; controllers query `AppDbContext` directly, so

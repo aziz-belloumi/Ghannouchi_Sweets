@@ -27,4 +27,20 @@ public class Category
         SortOrder = sortOrder;
         IsActive = true;
     }
+
+    public void Update(string nameAr, string nameFr, string slug, string? imageUrl, int sortOrder)
+    {
+        if (string.IsNullOrWhiteSpace(nameFr) || string.IsNullOrWhiteSpace(nameAr))
+            throw new ArgumentException("Both names are required.");
+        if (string.IsNullOrWhiteSpace(slug))
+            throw new ArgumentException("Slug is required.", nameof(slug));
+
+        NameAr = nameAr.Trim();
+        NameFr = nameFr.Trim();
+        Slug = slug.Trim().ToLowerInvariant();
+        ImageUrl = string.IsNullOrWhiteSpace(imageUrl) ? null : imageUrl.Trim();
+        SortOrder = sortOrder;
+    }
+
+    public void SetActive(bool isActive) => IsActive = isActive;
 }

@@ -1,5 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Sweets.Domain.Entities;
 using Sweets.Application.Catalog;
 using Sweets.Domain.Boxes;
 using Sweets.Domain.Orders;
@@ -16,7 +18,14 @@ public class OrdersController(AppDbContext dbContext) : ControllerBase
     [HttpPost("custom-box")]
     public async Task<IActionResult> CreateCustomBox([FromBody] CreateCustomBoxRequest request)
     {
-        // 1. Validate the box composition
+        // 1. The box must exist, be on sale, and match the capacity the client composed for
+        var box = await dbContext.Boxes.FirstOrDefaultAsync(b => b.Id == request.BoxId && b.IsActive);
+        if (box == null)
+            return BadRequest(new { Error = "Box does not exist." });
+        if (box.Capacity != request.BoxCapacity)
+            return BadRequest(new { Error = "Box capacity does not match the selected box." });
+
+        // 2. Validate the box composition
         var compositionItems = request.Items
             .Select(i => new BoxCompositionItem(i.SweetId, i.Quantity))
             .ToList();
@@ -26,25 +35,29 @@ public class OrdersController(AppDbContext dbContext) : ControllerBase
         if (!validationResult.IsSuccess)
             return BadRequest(new { Error = validationResult.ErrorCode });
 
-        // 2. Check if all Sweet IDs exist in the database
+        // 3. Check that every sweet exists and is on sale
         var sweetIds = request.Items.Select(i => i.SweetId).ToList();
         // We use ToList() instead of ToListAsync() to bypass the .NET 10 compiler bug
-        var existingSweetIds = dbContext.Sweets
-            .Where(s => sweetIds.Contains(s.Id))
-            .Select(s => s.Id)
-            .ToList();
+        var sweetPrices = dbContext.Sweets
+            .Where(s => sweetIds.Contains(s.Id) && s.IsActive)
+            .Select(s => new { s.Id, s.PricePerPiece })
+            .ToList()
+            .ToDictionary(s => s.Id, s => s.PricePerPiece);
 
-        if (existingSweetIds.Count != sweetIds.Distinct().Count())
+        if (sweetPrices.Count != sweetIds.Distinct().Count())
             return BadRequest(new { Error = "One or more Sweet IDs do not exist." });
 
-        // 3. Get current user ID
+        // 4. Get current user ID
         var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!Guid.TryParse(userIdStr, out var userId))
             return Unauthorized();
 
-        var totalPrice = request.BoxCapacity * 2.5m;
+        // 5. Price: a fixed-price box costs its price; otherwise the sum of its pieces
+        var totalPrice = box.PriceMode == BoxPriceMode.Fixed && box.FixedPrice is > 0
+            ? box.FixedPrice.Value
+            : request.Items.Sum(i => sweetPrices[i.SweetId] * i.Quantity);
 
-        // 4. Create Order
+        // 6. Create Order
         var orderItems = request.Items
             .Select(i => new OrderItem(i.SweetId, i.Quantity))
             .ToList();
