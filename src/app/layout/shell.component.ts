@@ -35,7 +35,8 @@ export class ShellComponent {
       title: 'Overview',
       items: [
         { label: 'Dashboard', icon: 'space_dashboard', link: '/dashboard' },
-        { label: 'Orders', icon: 'receipt_long', link: '/orders' }
+        { label: 'Orders', icon: 'receipt_long', link: '/orders' },
+        { label: 'Sales report', icon: 'query_stats', link: '/reports' }
       ]
     },
     {

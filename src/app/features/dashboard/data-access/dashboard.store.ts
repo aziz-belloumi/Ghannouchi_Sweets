@@ -17,6 +17,10 @@ export const DashboardStore = signalStore(
   withState<{ data: Dashboard | null }>({ data: null }),
   withRequestStatus(),
   withComputed(({ data }) => ({
+    /** Daily revenue in the chart's series shape. */
+    revenueSeries: computed(() =>
+      (data()?.revenueLast14Days ?? []).map((d) => ({ start: d.date, end: d.date, revenue: d.revenue, orders: d.orders }))
+    ),
     revenue14Days: computed(() =>
       (data()?.revenueLast14Days ?? []).reduce((sum, day) => sum + day.revenue, 0)
     ),

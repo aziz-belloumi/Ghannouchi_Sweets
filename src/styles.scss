@@ -535,3 +535,83 @@ a {
 .data-table td:first-child .t-strong {
   white-space: nowrap;
 }
+
+/* Horizontal bars: one hue, value at the tip, label in text ink. */
+.hbars {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 120px) minmax(60px, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem;
+  }
+}
+
+.hbars__label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  font-size: 0.86rem;
+  text-decoration: none;
+  color: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rank {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--gs-cream);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.hbars__track {
+  height: 10px;
+}
+
+.hbars__bar {
+  display: block;
+  height: 100%;
+  min-width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: var(--gs-ink);
+  transition: width 500ms var(--gs-ease);
+
+  &--accent {
+    background: var(--gs-gold);
+  }
+}
+
+.hbars__value {
+  font-size: 0.86rem;
+  font-weight: 500;
+  text-align: right;
+}
+
+/* Datepicker in the brand colours (ink selection, sand range, gold "today"). */
+html {
+  --mat-datepicker-calendar-container-background-color: var(--gs-paper);
+  --mat-datepicker-calendar-container-shape: var(--gs-radius);
+  --mat-datepicker-calendar-date-selected-state-background-color: var(--gs-ink);
+  --mat-datepicker-calendar-date-selected-state-text-color: var(--gs-ivory);
+  --mat-datepicker-calendar-date-in-range-state-background-color: var(--gs-sand);
+  --mat-datepicker-calendar-date-in-comparison-range-state-background-color: var(--gs-cream);
+  --mat-datepicker-calendar-date-today-outline-color: var(--gs-gold);
+  --mat-datepicker-calendar-date-hover-state-background-color: var(--gs-cream);
+  --mat-datepicker-calendar-date-focus-state-background-color: var(--gs-cream);
+  --mat-datepicker-calendar-date-preview-state-outline-color: var(--gs-gold);
+  --mat-datepicker-range-input-separator-color: var(--gs-ink-soft);
+}
