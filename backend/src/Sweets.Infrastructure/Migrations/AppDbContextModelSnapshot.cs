@@ -285,8 +285,19 @@ namespace Sweets.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<int?>("BoxCapacity")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("BoxId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("BoxNameAr")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("BoxNameFr")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<string>("City")
                         .HasMaxLength(80)

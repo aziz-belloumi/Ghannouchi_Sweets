@@ -47,7 +47,7 @@ public class UpsertCategoryRequest
         ErrorMessage = "Slug must be lowercase letters, digits and dashes.")]
     public string Slug { get; set; } = string.Empty;
 
-    [MaxLength(500)]
+    [MaxLength(500), ImageUrl]
     public string? ImageUrl { get; set; }
 
     [Range(0, 10000)]
@@ -65,7 +65,7 @@ public class UpdateSweetRequest
     [Range(0.01, 10000, ErrorMessage = "Price must be greater than 0.")]
     public decimal PricePerPiece { get; set; }
 
-    [MaxLength(500)]
+    [MaxLength(500), ImageUrl]
     public string? ImageUrl { get; set; }
 
     [Required]
@@ -90,7 +90,7 @@ public class UpsertBoxRequest
 
     public decimal? FixedPrice { get; set; }
 
-    [MaxLength(500)]
+    [MaxLength(500), ImageUrl]
     public string? ImageUrl { get; set; }
 
     [Range(0, 10000)]

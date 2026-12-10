@@ -18,6 +18,11 @@ public class Order
     public int Number { get; private set; }
     public Guid UserId { get; private set; }
     public Guid BoxId { get; private set; }
+    // The box as it was when ordered, so renaming or resizing it later never changes this order.
+    // Empty on orders placed before these were recorded (filled from the box where it still exists).
+    public string? BoxNameFr { get; private set; }
+    public string? BoxNameAr { get; private set; }
+    public int? BoxCapacity { get; private set; }
     public decimal TotalPrice { get; private set; }
     public OrderStatus Status { get; private set; } = OrderStatus.Pending;
     public DateTime CreatedAt { get; private set; } = DateTime.UtcNow;
@@ -60,6 +65,14 @@ public class Order
             GiftMessage = checkout.GiftMessage;
             Notes = checkout.Notes;
         }
+    }
+
+    /// <summary>Copies the box's name and size onto the order.</summary>
+    public void RecordBox(string nameFr, string nameAr, int capacity)
+    {
+        BoxNameFr = nameFr;
+        BoxNameAr = nameAr;
+        BoxCapacity = capacity;
     }
 
     /// <summary>"MG-2026-0042". Orders saved before numbering keep a code derived from their id.</summary>

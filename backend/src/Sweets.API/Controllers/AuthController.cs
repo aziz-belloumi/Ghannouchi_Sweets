@@ -12,7 +12,8 @@ namespace Sweets.API.Controllers;
 /// <summary>
 /// Customers sign up and sign in with Google only; e-mail and password sign-in is kept for the
 /// back office's admin accounts. Also token refresh and sign-out. Errors are { error, code } so
-/// the apps can translate them. Rate limited per IP address (see <see cref="RateLimits.Auth"/>).
+/// the apps can translate them. Rate limited per IP address (<see cref="RateLimits.Auth"/>;
+/// refresh and sign-out use the roomier <see cref="RateLimits.Session"/>).
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
@@ -37,7 +38,9 @@ public class AuthController(
 
     /// <summary>
     /// Signs a customer in with a Google ID token, creating their account the first time.
-    /// An existing account with the same, Google-verified e-mail is linked rather than duplicated.
+    /// An existing customer account with the same, Google-verified e-mail is linked rather than
+    /// duplicated. Admin accounts never open through Google: owning a Google account for an
+    /// e-mail address must not be enough to reach the back office.
     /// </summary>
     [HttpPost("google")]
     public async Task<ActionResult<AuthResponse>> Google([FromBody] GoogleSignInRequest request, CancellationToken ct)
@@ -53,9 +56,15 @@ public class AuthController(
             return BadRequest(new { Error = "Your Google e-mail address is not verified.", Code = "GoogleEmailUnverified" });
 
         var user = await userManager.FindByLoginAsync(GoogleProvider, identity.Subject);
+        if (user is not null && await userManager.IsInRoleAsync(user, AdminRole))
+            return AdminNeedsPassword(user);
+
         if (user is null)
         {
             user = await userManager.FindByEmailAsync(identity.Email);
+            if (user is not null && await userManager.IsInRoleAsync(user, AdminRole))
+                return AdminNeedsPassword(user);
+
             if (user is null)
             {
                 user = new ApplicationUser
@@ -84,6 +93,20 @@ public class AuthController(
                 return StatusCode(StatusCodes.Status500InternalServerError,
                     new { Error = "We could not sign you in. Please try again.", Code = "AccountCreationFailed" });
             }
+
+            // An older account made with e-mail and password (when nobody checked the address)
+            // is now proven to belong to this Google user: end whatever sessions it had and drop
+            // its password, so whoever created it cannot keep using it.
+            if (await userManager.HasPasswordAsync(user))
+                await userManager.RemovePasswordAsync(user);
+            await userManager.ResetAccessFailedCountAsync(user);
+            await userManager.SetLockoutEndDateAsync(user, null);
+            if (!user.EmailConfirmed)
+            {
+                user.EmailConfirmed = true;
+                await userManager.UpdateAsync(user);
+            }
+            await refreshTokens.RevokeAllAsync(user.Id, ct);
         }
 
         if (await userManager.IsLockedOutAsync(user))
@@ -93,12 +116,16 @@ public class AuthController(
         return Ok(await SignInAsync(user, ct));
     }
 
-    /// <summary>E-mail and password sign-in, for the back office's admin accounts only.</summary>
+    /// <summary>
+    /// E-mail and password sign-in, for the back office's admin accounts only. Customer e-mails
+    /// get the same answer as a wrong password, and never count towards a lockout, so nobody
+    /// can lock a customer out of Google sign-in by guessing passwords for their address.
+    /// </summary>
     [HttpPost("login")]
     public async Task<ActionResult<AuthResponse>> Login([FromBody] LoginRequest request, CancellationToken ct)
     {
         var user = await userManager.FindByEmailAsync(request.Email.Trim());
-        if (user is null)
+        if (user is null || !await userManager.IsInRoleAsync(user, AdminRole))
             return InvalidCredentials();
 
         // Counts failures and locks the account after Identity's Lockout.MaxFailedAccessAttempts.
@@ -118,14 +145,11 @@ public class AuthController(
         if (!check.Succeeded)
             return InvalidCredentials();
 
-        // Customers use Google; passwords only open the back office.
-        if (!await userManager.IsInRoleAsync(user, AdminRole))
-            return BadRequest(new { Error = "Please sign in with Google.", Code = "UseGoogle" });
-
         return Ok(await SignInAsync(user, ct));
     }
 
     [HttpPost("refresh")]
+    [EnableRateLimiting(RateLimits.Session)]
     public async Task<ActionResult<AuthResponse>> Refresh([FromBody] RefreshRequest request, CancellationToken ct)
     {
         var result = await refreshTokens.RotateAsync(request.RefreshToken, ct);
@@ -146,10 +170,18 @@ public class AuthController(
 
     /// <summary>Ends the session behind this refresh token. Always 204, so it reveals nothing.</summary>
     [HttpPost("logout")]
+    [EnableRateLimiting(RateLimits.Session)]
     public async Task<IActionResult> Logout([FromBody] RefreshRequest request, CancellationToken ct)
     {
         await refreshTokens.RevokeAsync(request.RefreshToken, ct);
         return NoContent();
+    }
+
+    private ObjectResult AdminNeedsPassword(ApplicationUser user)
+    {
+        logger.LogWarning("Google sign-in refused for admin account {UserId}", user.Id);
+        return StatusCode(StatusCodes.Status403Forbidden,
+            new { Error = "This account signs in to the back office with its password.", Code = "AdminUsePassword" });
     }
 
     private ObjectResult InvalidCredentials() =>

@@ -60,7 +60,7 @@ public class AdminReportsController(AppDbContext dbContext) : ControllerBase
 
         // Fixed boxes have no item rows: their piece count is the box capacity.
         int Pieces(Order o) =>
-            o.Items.Count > 0 ? o.Items.Sum(i => i.Quantity) : boxes.GetValueOrDefault(o.BoxId)?.Capacity ?? 0;
+            o.Items.Count > 0 ? o.Items.Sum(i => i.Quantity) : o.BoxCapacity ?? boxes.GetValueOrDefault(o.BoxId)?.Capacity ?? 0;
 
         var counted = current.Where(o => SalesReportCalculator.Counts(o, basis)).ToList();
 
@@ -77,7 +77,7 @@ public class AdminReportsController(AppDbContext dbContext) : ControllerBase
             .GroupBy(o => o.BoxId)
             .Select(g => new BoxTotalDto(
                 g.Key,
-                boxes.GetValueOrDefault(g.Key)?.NameFr ?? "Unknown box",
+                g.Select(o => o.BoxNameFr).LastOrDefault(n => n is not null) ?? boxes.GetValueOrDefault(g.Key)?.NameFr ?? "Unknown box",
                 g.Count(),
                 g.Sum(o => o.TotalPrice)))
             .OrderByDescending(b => b.Revenue)

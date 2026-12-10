@@ -18,12 +18,24 @@ namespace Sweets.API.Controllers;
 [Authorize]
 public class OrdersController(AppDbContext dbContext) : ControllerBase
 {
+    /// <summary>Orders still waiting for the atelier that one customer may have at once.</summary>
+    public const int MaxPendingOrders = 5;
+
     [HttpPost("custom-box")]
     [EnableRateLimiting(RateLimits.Orders)]
     public async Task<ActionResult<PlacedOrderDto>> CreateCustomBox([FromBody] CreateCustomBoxRequest request, CancellationToken ct)
     {
         if (!TryGetUserId(out var userId))
             return Unauthorized();
+
+        // 0. Keep one account from flooding the atelier with orders nobody will collect
+        var pending = await dbContext.Orders.CountAsync(o => o.UserId == userId && o.Status == OrderStatus.Pending, ct);
+        if (pending >= MaxPendingOrders)
+            return Conflict(new
+            {
+                Error = $"You already have {pending} orders waiting for confirmation. Please wait for the atelier, or cancel one.",
+                Code = "TooManyPendingOrders"
+            });
 
         // 1. How and when the coffret is handed over
         var checkout = request.Checkout!.ToDetails();
@@ -71,6 +83,7 @@ public class OrdersController(AppDbContext dbContext) : ControllerBase
             : items.Sum(i => i.LineTotal);
 
         var order = new Order(userId, box.Id, totalPrice, items, checkout);
+        order.RecordBox(box.NameFr, box.NameAr, box.Capacity);
         dbContext.Orders.Add(order);
         await dbContext.SaveChangesAsync(ct); // assigns the order number
 
@@ -101,8 +114,8 @@ public class OrdersController(AppDbContext dbContext) : ControllerBase
                 o.CreatedAt,
                 o.Status.ToString(),
                 o.TotalPrice,
-                box?.NameFr ?? string.Empty,
-                box?.NameAr ?? string.Empty,
+                o.BoxNameFr ?? box?.NameFr ?? string.Empty,
+                o.BoxNameAr ?? box?.NameAr ?? string.Empty,
                 o.Items.Sum(i => i.Quantity),
                 o.Method?.ToString(),
                 o.RequestedDate,
@@ -169,9 +182,9 @@ public class OrdersController(AppDbContext dbContext) : ControllerBase
             order.Status.ToString(),
             order.CanBeCancelledByCustomer,
             order.TotalPrice,
-            box?.NameFr ?? string.Empty,
-            box?.NameAr ?? string.Empty,
-            box?.Capacity ?? order.Items.Sum(i => i.Quantity),
+            order.BoxNameFr ?? box?.NameFr ?? string.Empty,
+            order.BoxNameAr ?? box?.NameAr ?? string.Empty,
+            order.BoxCapacity ?? box?.Capacity ?? order.Items.Sum(i => i.Quantity),
             order.Method?.ToString(),
             order.RequestedDate,
             order.Slot?.ToString(),

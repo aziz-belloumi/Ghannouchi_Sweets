@@ -7,7 +7,9 @@ using Sweets.API.Common;
 using Sweets.Infrastructure.Auth;
 using Sweets.Infrastructure.Identity;
 using Sweets.Infrastructure.Persistence;
+using System.Net;
 using System.Text;
+using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -126,6 +128,19 @@ builder.Services.AddHostedService<RefreshTokenCleanup>();
 
 // 7. Abuse protection: per-IP limits on sign-in, per-customer limits on orders.
 builder.Services.AddShopRateLimits();
+
+// Behind a reverse proxy (and the Angular dev proxy) every request arrives from the proxy's
+// address; trust X-Forwarded-For from loopback plus the proxies listed in
+// ForwardedHeaders:KnownProxies, so rate limits apply to the real client.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    foreach (var proxy in builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [])
+    {
+        if (IPAddress.TryParse(proxy, out var address))
+            options.KnownProxies.Add(address);
+    }
+});
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 1024 * 1024); // JSON only: 1 MB is plenty
 
 var app = builder.Build();
@@ -148,10 +163,16 @@ using (var scope = app.Services.CreateScope())
 app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
 {
     var error = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Error;
-    if (error is ArgumentException argumentError)
+    // Only our own domain rules speak to the client; anything thrown by a library stays a generic 500.
+    if (error is ArgumentException argumentError
+        && argumentError.TargetSite?.DeclaringType?.Assembly == typeof(Sweets.Domain.Entities.Box).Assembly)
     {
         context.Response.StatusCode = StatusCodes.Status400BadRequest;
-        await context.Response.WriteAsJsonAsync(new { Error = argumentError.Message });
+        // "...between 6 and 300. (Parameter 'capacity')" -> "...between 6 and 300."
+        var message = argumentError.ParamName is null
+            ? argumentError.Message
+            : argumentError.Message.Replace($" (Parameter '{argumentError.ParamName}')", string.Empty);
+        await context.Response.WriteAsJsonAsync(new { Error = message });
         return;
     }
 
@@ -169,6 +190,7 @@ else
     app.UseHsts();
 }
 
+app.UseForwardedHeaders();
 app.UseSecurityHeaders();
 app.UseHttpsRedirection();
 app.UseCors("AllowAngular");

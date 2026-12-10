@@ -397,7 +397,7 @@ All routes are prefixed with `/api`. Authenticated routes expect `Authorization:
 | --- | --- | --- | --- |
 | `GET` | `/auth/google/config` | anonymous | Public Google client id (`null` when not configured) |
 | `POST` | `/auth/google` | anonymous | Customer sign-up / sign-in with a Google ID token (`{ credential }`); creates the account on first use, links an existing account with the same verified e-mail |
-| `POST` | `/auth/login` | anonymous | E-mail + password, **admin accounts only** (back office); customers get `400 UseGoogle` |
+| `POST` | `/auth/login` | anonymous | E-mail + password, **admin accounts only** (back office); customers get `401 InvalidCredentials` |
 | `POST` | `/auth/refresh` | anonymous | Exchange a valid refresh token for a new pair. Reusing an already-rotated token revokes the whole session |
 | `POST` | `/auth/logout` | anonymous | Revoke the session behind a refresh token (always `204`) |
 | `GET` | `/users/me` | bearer | Current user id, email and full name from the token claims |
@@ -492,15 +492,18 @@ The access token carries `sub`, `email`, `jti`, `fullName` and role claims; `Clo
 
 - Roles come from ASP.NET Identity; issued tokens include `ClaimTypes.Role` claims, and the write
   endpoints require `[Authorize(Roles = "Admin")]`.
-- **Google sign-in:** the API checks the ID token's signature, issuer, expiry and audience (`Google:ClientId`) and requires a Google-verified e-mail. Accounts created this way have no password.
+- **Google sign-in:** the API checks the ID token's signature, issuer, expiry and audience (`Google:ClientId`) and requires a Google-verified e-mail. Accounts created this way have no password. Admin accounts never open through Google. Linking an older password account to Google removes its password and ends its other sessions.
 - **Passwords (admins):** at least 8 characters with a letter and a digit, not containing the e-mail's name
   part (`LetterAndDigitPasswordValidator`). Accounts made under the old 6-character rule can still
   sign in.
-- **Lockout:** 5 wrong passwords lock the account for 15 minutes (`423 LockedOut`). Unknown e-mails
-  and wrong passwords get the same `401 InvalidCredentials`.
-- **Rate limits:** `/api/auth/*` allows 10 requests a minute per IP; placing and cancelling orders
-  10 a minute per customer (`429 TooManyRequests` with `Retry-After`). Behind a reverse proxy,
-  enable forwarded headers so limits apply to the real client IP.
+- **Lockout:** 5 wrong passwords lock an admin account for 15 minutes (`423 LockedOut`). Unknown e-mails,
+  customer e-mails and wrong passwords all get the same `401 InvalidCredentials`; customer e-mails never
+  count towards a lockout.
+- **Rate limits:** signing in allows 10 requests a minute per IP; session renewal and sign-out 60;
+  placing and cancelling orders 10 a minute per customer (`429 TooManyRequests` with `Retry-After`).
+  The client IP comes from `X-Forwarded-For` when the request arrives through loopback (the Angular
+  dev proxy) or a proxy listed in `ForwardedHeaders:KnownProxies`.
+- **Open orders:** a customer can have at most 5 pending orders (`409 TooManyPendingOrders`).
 - **Access tokens** are HS256, valid 15 minutes, checked for issuer, audience, lifetime (30 s skew)
   and signature.
 - **Refresh tokens** are 64 random bytes; only their SHA-256 hash is stored. Each refresh rotates the
@@ -528,6 +531,7 @@ The access token carries `sub`, `email`, `jti`, `fullName` and role claims; `Clo
 | `Jwt:Issuer` / `Audience` | `appsettings.json` | Token issuer and audience |
 | `Jwt:AccessTokenMinutes` / `RefreshTokenDays` | `appsettings.json` | 15 / 7 |
 | `Google:ClientId` | user-secrets / env `Google__ClientId` (`set-dev-secrets.ps1 -GoogleClientId …`) | OAuth web client id; add `http://localhost:4201` (and your site) to its authorised JavaScript origins |
+| `ForwardedHeaders:KnownProxies` | appsettings / env `ForwardedHeaders__KnownProxies__0` | IP addresses of your reverse proxy, so rate limits see real client IPs |
 | `Seed:AdminPassword` | user-secrets / env `Seed__AdminPassword` | Password of the first admin account (only used when it does not exist yet) |
 | `apiUrl` | `src/environments/environment.development.ts` | `/api` (uses the dev proxy) |
 | `apiUrl` | `src/environments/environment.ts` | `http://localhost:5046/api` (production build) |

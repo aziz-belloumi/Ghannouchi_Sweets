@@ -17,6 +17,8 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.City).HasMaxLength(CheckoutDetails.CityMaxLength);
         builder.Property(o => o.GiftMessage).HasMaxLength(CheckoutDetails.GiftMessageMaxLength);
         builder.Property(o => o.Notes).HasMaxLength(CheckoutDetails.NotesMaxLength);
+        builder.Property(o => o.BoxNameFr).HasMaxLength(200);
+        builder.Property(o => o.BoxNameAr).HasMaxLength(200);
 
         // The atelier's planning is by requested date.
         builder.HasIndex(o => o.RequestedDate);

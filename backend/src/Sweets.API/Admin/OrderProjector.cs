@@ -63,7 +63,7 @@ public sealed class OrderProjector
     {
         var (name, email) = CustomerOf(order);
         var box = _boxes.GetValueOrDefault(order.BoxId);
-        var pieces = order.Items.Count > 0 ? order.Items.Sum(i => i.Quantity) : box?.Capacity ?? 0;
+        var pieces = order.Items.Count > 0 ? order.Items.Sum(i => i.Quantity) : order.BoxCapacity ?? box?.Capacity ?? 0;
 
         return new AdminOrderSummaryDto(
             order.Id,
@@ -73,7 +73,7 @@ public sealed class OrderProjector
             order.TotalPrice,
             name,
             email,
-            box?.NameFr ?? "Unknown box",
+            order.BoxNameFr ?? box?.NameFr ?? "Unknown box",
             pieces,
             order.Method?.ToString(),
             order.RequestedDate,
@@ -111,8 +111,8 @@ public sealed class OrderProjector
             name,
             email,
             order.BoxId,
-            box?.NameFr ?? "Unknown box",
-            box?.Capacity ?? 0,
+            order.BoxNameFr ?? box?.NameFr ?? "Unknown box",
+            order.BoxCapacity ?? box?.Capacity ?? 0,
             items,
             order.Method?.ToString(),
             order.RequestedDate,
